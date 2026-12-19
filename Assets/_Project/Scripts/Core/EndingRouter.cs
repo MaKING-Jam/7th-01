@@ -3,6 +3,7 @@
 //            EndingRouter.Go(EndingRouter.EscapeOrHidden());     (FinalClapController 탈출)
 // 받는 쪽:   switch (EndingRouter.Result) { ... }                (Ending 씬의 EndingController)
 
+using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>엔딩 종류. Hidden = 탈출 + 취재 단서 4개 이상 (ending_escape 뒤에 ending_hidden).</summary>
@@ -20,10 +21,29 @@ public static class EndingRouter
     /// <summary>마지막으로 정해진 엔딩. Ending 씬에서 읽는다.</summary>
     public static EndingType Result { get; private set; } = EndingType.Sacrifice;
 
+    // 실제 게임에서 전달한 결과와, 에디터에서 Ending 씬만 재생한 경우를 구분한다.
+    private static bool hasPendingResult;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetForPlaySession()
+    {
+        Result = EndingType.Sacrifice;
+        hasPendingResult = false;
+    }
+
+    public static bool TryConsumeResult(out EndingType type)
+    {
+        type = Result;
+        if (!hasPendingResult) return false;
+        hasPendingResult = false;
+        return true;
+    }
+
     /// <summary>엔딩을 정하고 Ending 씬으로 이동. Build Settings에 Ending 씬이 있어야 함.</summary>
     public static void Go(EndingType type)
     {
         Result = type;
+        hasPendingResult = true;
         SceneManager.LoadScene(EndingScene);
     }
 
