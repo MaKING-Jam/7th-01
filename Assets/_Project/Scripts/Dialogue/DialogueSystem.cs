@@ -45,6 +45,7 @@ public class DialogueSystem : MonoBehaviour
     private bool playTypingSound;
     private float nextTypingSound;
     private float baseFontSize;
+    private Vector2 baseBodySize;
     private float currentSpeed;
     private float visibleChars;
 
@@ -63,7 +64,7 @@ public class DialogueSystem : MonoBehaviour
     private Vector3 portraitBaseScale;
     // 기본 목표/키 HUD는 마을 탐색 전용. Ending의 대사 프리팹은 대화할 때만 켠다.
     private bool ShowsExplorationHud => gameObject.scene.name == "Village";
-    private const string IdleHint = "목표: 마을을 둘러보고 단서를 찾기\n방향키 이동    Z 대화·조사\nSpace 박수    E 단서 선택";
+    private const string IdleHint = "목표: 마을을 둘러보고 단서를 찾기\n방향키 이동    Z 대화·조사    Space 박수\nE 인벤토리 선택 모드    방향키 아이템 선택";
 
     private void Awake()
     {
@@ -77,6 +78,7 @@ public class DialogueSystem : MonoBehaviour
         I = this;
 
         baseFontSize = bodyText.fontSize;
+        baseBodySize = bodyText.rectTransform.sizeDelta;
 
         bodyText.enableAutoSizing = false;
         bodyText.enableWordWrapping = true;
@@ -111,7 +113,11 @@ public class DialogueSystem : MonoBehaviour
             nameTagFade = GetFadeGroup(nameTag);
         }
 
-        if (ShowsExplorationHud) CreateIdleLocation();
+        if (ShowsExplorationHud)
+        {
+            RaiseHudSpriteOrders();
+            CreateIdleLocation();
+        }
         ShowIdleHud();
     }
 
@@ -211,6 +217,9 @@ public class DialogueSystem : MonoBehaviour
         GameState.I.InDialogue = true;
 
         dialogueRoot.SetActive(true);
+        // 탐색 안내용 확장 영역과 Overflow는 대사 페이지에 남기지 않는다.
+        bodyText.rectTransform.sizeDelta = baseBodySize;
+        bodyText.overflowMode = TextOverflowModes.Page;
         if (idleLocation != null) idleLocation.gameObject.SetActive(false);
 
         ShowLine();
@@ -419,6 +428,21 @@ public class DialogueSystem : MonoBehaviour
         if (nameTagFade != null) nameTagFade.alpha = alpha;
     }
 
+    private void RaiseHudSpriteOrders()
+    {
+        // Canvas 아래의 SpriteRenderer들은 일반 월드 스프라이트처럼 정렬된다.
+        // 초상화 프레임뿐 아니라 HUD 전체를 캐릭터 앞에 두되,
+        // 프레임·인벤토리 슬롯·아이템 사이의 기존 상대 순서는 유지한다.
+        var canvas = dialogueRoot.GetComponentInParent<Canvas>(true);
+        if (canvas == null) return;
+        var root = canvas.rootCanvas;
+        foreach (var renderer in root.GetComponentsInChildren<SpriteRenderer>(true))
+        {
+            if (renderer.sortingOrder < 900)
+                renderer.sortingOrder += 1000;
+        }
+    }
+
     private void CreateIdleLocation()
     {
         // 100x100 UI_PortraitIdle 그림의 아래 20px 여백에만 장소명 배치.
@@ -475,6 +499,10 @@ public class DialogueSystem : MonoBehaviour
             UpdateIdleLocation();
         }
 
+        // 탐색 안내 3줄을 대사 페이지처럼 나누지 않고 한 번에 표시한다.
+        // 대사창 안의 여유 공간까지 사용하되 대화가 시작되면 원래 크기로 복원된다.
+        bodyText.rectTransform.sizeDelta = new Vector2(baseBodySize.x, Mathf.Max(baseBodySize.y, 45f));
+        bodyText.overflowMode = TextOverflowModes.Overflow;
         bodyText.text = IdleHint;
         bodyText.fontSize = Mathf.Min(baseFontSize, 9f);
         bodyText.color = new Color32(138, 149, 166, 255);
