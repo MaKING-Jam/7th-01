@@ -118,19 +118,51 @@ public class FinalClapController : MonoBehaviour
     /// <summary>씬에서 대청 주민·이장님·플레이어·배경을 찾음 → A 씬 오브젝트를 인스펙터로 연결할 필요 없음.</summary>
     private void FindSceneObjects()
     {
-        villagers = HallCrowd.I != null ? HallCrowd.I.Present() : new List<MeetingActor>();
+        villagers = HallCrowd.I != null
+            ? HallCrowd.I.Present()
+            : new List<MeetingActor>();
+
         player = FindObjectOfType<PlayerController>();
 
-        // 이장님: 회의 중 대청의 이장님 → 없으면 장소 마커
-        chief = DayMeetingController.I != null ? DayMeetingController.I.MeetingChief : null;
+        chief = DayMeetingController.I != null
+            ? DayMeetingController.I.MeetingChief
+            : null;
+
+        // 기존 마커 검색을 예비 경로로 유지
         if (chief == null)
+        {
             foreach (var m in FindObjectsOfType<LandmarkMarker>())
-                if (m.Landmark == Landmark.ChiefHouse) chief = m.transform;
+            {
+                if (m.Landmark == Landmark.ChiefHouse)
+                {
+                    chief = m.transform;
+
+                    break;
+                }
+            }
+        }
+
+        // 현재 대청 배경의 SpriteRenderer 검색
+        if (hallRenderer == null)
+        {
+            GameObject hall = MapTransitionManager.I != null
+                ? MapTransitionManager.I.CurrentArea
+                : null;
+
+            if (hall == null || hall.name != "ChiefHall")
+            {
+                hall = GameObject.Find("ChiefHall");
+            }
+
+            if (hall != null)
+            {
+                hallRenderer = hall.GetComponent<SpriteRenderer>();
+            }
+        }
 
         if (hallRenderer == null)
         {
-            var hall = GameObject.Find("ChiefHall/ChiefHall");
-            if (hall != null) hallRenderer = hall.GetComponent<SpriteRenderer>();
+            Debug.LogWarning("대청 배경 SpriteRenderer를 찾지 못했습니다.");
         }
     }
 
@@ -146,93 +178,162 @@ public class FinalClapController : MonoBehaviour
     private IEnumerator Run()
     {
         IsRunning = true;
-        // 회의 중 빠진 주민(빈 방석)이 있으니 시작할 때 찾음
+
         FindSceneObjects();
-        Debug.Log($"[FinalClap] 시작: 대청 주민 {villagers.Count}명, 이장님 {(chief != null ? chief.name : "없음")}");
+
         gauge = MaxGauge;
-        breakCount = 0;
         followShown = false;
 
-        // 움직임만 막음. InputLocked를 켜면 A의 대화창이 Z로 안 넘어가서 안 씀
-        if (player != null) player.MovementLocked = true;
+        if (player != null)
+        {
+            player.MovementLocked = true;
+        }
 
         AudioManager.I?.PlayBgm(Bgm.FinalClap);
-        if (root != null) root.SetActive(true);
+
+        if (root != null)
+        {
+            root.SetActive(true);
+        }
+
         RefreshGauge();
+        SetHallDamage();
 
         yield return Say("final_start");
 
         for (int wave = 0; wave < 3; wave++)
         {
-            yield return SayIndexed("final_wave_shout", wave);   // 0번은 비어 있어 바로 넘어감
+            // 이장님의 웨이브별 대사
+            yield return SayIndexed("final_wave_shout", wave);
+
             yield return new WaitForSeconds(wavePause);
+
+            // 이장님 박수
             yield return ChiefClaps(wave);
 
-            // 응답 창: 첫 Space 한 번만 판정
+            // 플레이어의 Space 입력 확인
             bool playerClapped = false;
             float t = 0f;
+
             while (t < responseWindow)
             {
-                if (Input.GetKeyDown(KeyCode.Space)) { playerClapped = true; break; }
+                if (Input.GetKeyDown(KeyCode.Space))
+                {
+                    playerClapped = true;
+
+                    break;
+                }
+
                 yield return null;
+
                 t += Time.deltaTime;
             }
+
             HideShout();
 
+            // 플레이어가 박수를 친 경우
             if (playerClapped)
             {
                 bool wasFull = gauge >= MaxGauge;
+
                 PlayerClap();
+
                 yield return Say("final_player_clap");
-                if (wasFull)   // 가득 찬 상태에서 또 침 → 내가 지목됨
+
+                // 게이지가 가득 찬 상태에서 박수
+                if (wasFull)
                 {
                     Finish(EndingType.Sacrifice);
+
                     yield break;
                 }
             }
-            else if (NamedAwakeCount() >= awakenToBreak)
+            // 플레이어가 침묵하고 주민을 3명 이상 설득
+            else if (MeetingDebate.PersuadedCount >= awakenToBreak)
             {
-                // 기획 확정: 못 깨운 주민이 남아 있으면 한 번 혼자 따라 치지만, 혼자라서 회복은 안 되고 그대로 깨짐
-                if (wave == loneFollowWave && FirstNotAwakened() >= 0)
+                // 기존 3명 설득 시 남은 한 명의 박수 연출
+                if (wave == loneFollowWave &&
+                    FirstNotAwakened() >= 0)
+                {
                     yield return LoneFollow();
+                }
 
-                yield return BreakOne();
+                // 게이지 1칸 파괴 및 주민 대사
+                yield return BreakOne(wave);
+
                 if (gauge <= 0)
                 {
                     yield return Collapse();
-                    Finish(EndingRouter.EscapeOrHidden());   // 취재 단서 4개 이상이면 히든
+
+                    Finish(EndingRouter.EscapeOrHidden());
+
                     yield break;
                 }
             }
+            // 설득된 주민이 3명 미만
             else
             {
+                // 설득되지 않은 주민이 따라 박수
                 yield return Follow();
+
+                // 이미 설득된 주민은 대사 후 등 돌림
+                yield return SpeakAndTurnAwakened(wave);
             }
         }
 
-        // 3웨이브 버텼는데 게이지가 남음 → 박수가 다시 차서 제물
+        // 3웨이브 종료 후에도 게이지가 남아 있으면
+        // 제물 엔딩
         Finish(EndingType.Sacrifice);
     }
 
     /// <summary>이장님 박수. 웨이브마다 횟수·글자 효과가 세진다 (README_data 연출표).</summary>
     private IEnumerator ChiefClaps(int wave)
     {
-        // 짝 소리마다 글자가 하나씩 쌓임
         string[][] steps =
         {
-            new[] { "짝!" },
-            new[] { "짝!", "짝! 짝!" },
-            new[] { "짝", "짝짝", "짝짝짝", "짝짝짝짝!" },
-        };
+        new[] { "짝!" },
+
+        new[] { "짝!", "짝! 짝!" },
+
+        new[]
+        {
+            "짝",
+            "짝짝",
+            "짝짝짝",
+            "짝짝짝짝!"
+        }
+    };
+
         string[] step = steps[wave];
-        float gap = wave == 2 ? fastClapGap : clapGap;
+
+        float gap = wave == 2
+            ? fastClapGap
+            : clapGap;
+
+        MeetingActor chiefActor = chief != null
+            ? chief.GetComponent<MeetingActor>()
+            : null;
 
         for (int i = 0; i < step.Length; i++)
         {
+            // 이장님 박수 스프라이트 애니메이션
+            chiefActor?.PlayClapOnce();
+
+            // 박수 소리
             AudioManager.I?.Play(Sfx.ClapSingle);
+
+            // 짝! 글자
             ShowShout(step[i], wave);
 
-            ScreenFx.CamShake(wave == 0 ? ScreenFx.Shake.Weak : wave == 1 ? ScreenFx.Shake.Normal : ScreenFx.Shake.Strong);
+            // 웨이브별 화면 흔들림
+            ScreenFx.CamShake(
+                wave == 0
+                ? ScreenFx.Shake.Weak
+                : wave == 1
+                    ? ScreenFx.Shake.Normal
+                    : ScreenFx.Shake.Strong
+            );
+
             yield return new WaitForSeconds(gap);
         }
     }
@@ -243,33 +344,26 @@ public class FinalClapController : MonoBehaviour
         if (player != null) player.GetComponent<PlayerAnimation>()?.PlayClap();
         if (gauge < MaxGauge) gauge++;
         RefreshGauge();
-        ScreenFx.SetDim(dimPerBreak * (MaxGauge - gauge));
+        SetHallDamage();
         Debug.Log($"[FinalClap] 플레이어 박수 → 게이지 {gauge}");
     }
 
     /// <summary>아무도 안 침 → 1칸 깨짐. 깨운 주민 중 순서대로 한 명이 이장님에게서 고개를 돌림.</summary>
-    private IEnumerator BreakOne()
+    private IEnumerator BreakOne(int wave)
     {
-        gauge--;
+        gauge = Mathf.Max(0, gauge - 1);
+
         RefreshGauge();
+
         AudioManager.I?.Play(Sfx.GaugeBreak);
-        AudioManager.I?.Play(Sfx.CandleOut);
-        ScreenFx.SetDim(dimPerBreak * (MaxGauge - gauge));   // 촛불 하나 꺼짐 → 대청이 한 단계 어두워짐
 
-        // breakCount번째로 깨운 주민 (정 → 최 → 박 → 한 순서에서 깨운 사람만)
-        int order = NthAwakened(breakCount);
-        breakCount++;
-        Debug.Log($"[FinalClap] 게이지 깨짐 → {gauge} ({(order >= 0 ? VillagerOrder[order] : "?")})");
+        // 게이지에 맞춰 초상화 균열 및 촛불 연출
+        yield return PlayHallDamage();
 
-        if (order >= 0)
-        {
-            MeetingActor v = FindVillager(VillagerOrder[order]);
-            if (v != null && chief != null) v.LookAwayFrom(chief.position);
-            TurnAwayExtras(breakCount - 1);   // v5: 깨어난 일반 주민 2명도 같이 등 돌림
+        // 주민 대사 출력 후 등을 돌림
+        yield return SpeakAndTurnAwakened(wave);
 
-            // final_break는 정·최·박 3개만 → 한 씨면 대사 없이 넘어감
-            if (order < 3) yield return SayIndexed("final_break", order);
-        }
+        Debug.Log($"[FinalClap] 게이지 깨짐 → {gauge}");
     }
 
     /// <summary>깨운 주민이 모자람 → 못 깨운 주민이 따라 쳐서 1칸 회복 (가득이면 그대로).</summary>
@@ -278,7 +372,7 @@ public class FinalClapController : MonoBehaviour
         int order = FollowerClap();
         if (gauge < MaxGauge) gauge++;
         RefreshGauge();
-        ScreenFx.SetDim(dimPerBreak * (MaxGauge - gauge));   // 회복되면 다시 밝아짐
+        SetHallDamage();  // 회복되면 다시 밝아짐
         Debug.Log($"[FinalClap] {(order >= 0 ? VillagerOrder[order] : "주민")} 따라 침 → 게이지 {gauge}");
         yield return FollowLine(order);
     }
@@ -343,10 +437,44 @@ public class FinalClapController : MonoBehaviour
     private IEnumerator Collapse()
     {
         AudioManager.I?.StopBgm();
-        if (root != null) root.SetActive(false);
-        yield return PlayCrack();
+
+        if (root != null)
+        {
+            root.SetActive(false);
+        }
+
+        // 마지막 파괴 상태 유지
+        SetHallDamage();
+
         Collapsed?.Invoke();
-        yield return Say("final_collapse");   // 마지막 줄: "주민들이 하나둘 일어나 대청 밖으로 나간다"
+
+        MeetingActor chiefActor = chief != null
+            ? chief.GetComponent<MeetingActor>()
+            : null;
+
+        DialogueLine[] lines =
+            DialogueData.getLines("final_collapse");
+
+        if (lines != null)
+        {
+            for (int i = 0; i < lines.Length; i++)
+            {
+                // 기존 붕괴 대사의 첫 두 줄은
+                // 이장님 혼자 느리게 박수 치는 연출
+                if (i < 2)
+                {
+                    chiefActor?.PlayClapOnce();
+
+                    AudioManager.I?.Play(Sfx.ClapSingle);
+                }
+
+                yield return SayLines(
+                    new DialogueLine[] { lines[i] }
+                );
+            }
+        }
+
+        // 주민 전원 퇴장
         yield return VillagersLeave();
     }
 
@@ -530,5 +658,150 @@ public class FinalClapController : MonoBehaviour
         foreach (var v in villagers)
             if (v != null && v.Id == id) return v;
         return null;
+    }
+
+    private IEnumerator SpeakAndTurnAwakened(int wave)
+    {
+        int persuadedCount = MeetingDebate.PersuadedCount;
+
+        // 설득된 주민이 모두 대사를 했다면 종료
+        if (wave >= persuadedCount)
+        {
+            yield break;
+        }
+
+        // 기본적으로 한 웨이브에 한 명
+        int speakerCount = 1;
+
+        // 4명을 설득한 경우 마지막 웨이브에는 두 명
+        if (persuadedCount == 4 && wave == 2)
+        {
+            speakerCount = 2;
+        }
+
+        List<MeetingActor> turningActors =
+            new List<MeetingActor>();
+
+        for (int i = 0; i < speakerCount; i++)
+        {
+            // 설득된 주민만 대상으로 순서 결정
+            int order = NthAwakened(wave + i);
+
+            if (order < 0)
+            {
+                break;
+            }
+
+            string id = VillagerOrder[order];
+
+            MeetingActor actor = FindVillager(id);
+
+            // 해당 주민의 대사가 끝날 때까지 기다림
+            yield return SayIndexed("final_break", order);
+
+            if (actor != null)
+            {
+                turningActors.Add(actor);
+            }
+        }
+
+        // 해당 웨이브의 모든 대사가 종료된 후
+        // 이름 있는 주민들이 등을 돌림
+        foreach (MeetingActor actor in turningActors)
+        {
+            actor.Face(Dir.Down);
+        }
+
+        // 설득된 일반 주민도 한 명당 두 명씩
+        // 같이 등을 돌림
+        if (HallCrowd.I != null)
+        {
+            List<MeetingActor> extras =
+                HallCrowd.I.AwakeExtras();
+
+            int start = wave * 2;
+            int end = Mathf.Min(
+                start + speakerCount * 2,
+                extras.Count
+            );
+
+            for (int i = start; i < end; i++)
+            {
+                extras[i].Face(Dir.Down);
+            }
+        }
+    }
+
+    private IEnumerator PlayHallDamage()
+    {
+        int damage = Mathf.Clamp(
+            MaxGauge - gauge,
+            0,
+            MaxGauge
+        );
+
+        // 기존 화면 어두워지는 효과 유지
+        ScreenFx.SetDim(dimPerBreak * damage);
+
+        if (damage == 0)
+        {
+            yield break;
+        }
+
+        if (hallRenderer == null ||
+            crackFrames == null ||
+            crackFrames.Length < 13)
+        {
+            Debug.LogWarning("대청 연출 스프라이트가 누락되었습니다.");
+
+            yield break;
+        }
+
+        // 실제로 촛불이 꺼지는 두 번째,
+        // 세 번째 파괴에서 효과음 출력
+        if (damage >= 2)
+        {
+            AudioManager.I?.Play(Sfx.CandleOut);
+        }
+
+        int firstFrame = (damage - 1) * 4 + 1;
+        int lastFrame = damage * 4;
+
+        float frameTime = 1f / Mathf.Max(0.01f, crackFps);
+
+        for (int i = firstFrame; i <= lastFrame; i++)
+        {
+            if (crackFrames[i] != null)
+            {
+                hallRenderer.sprite = crackFrames[i];
+            }
+
+            yield return new WaitForSeconds(frameTime);
+        }
+    }
+
+    private void SetHallDamage()
+    {
+        int damage = Mathf.Clamp(
+            MaxGauge - gauge,
+            0,
+            MaxGauge
+        );
+
+        ScreenFx.SetDim(dimPerBreak * damage);
+
+        if (hallRenderer == null ||
+            crackFrames == null ||
+            crackFrames.Length < 13)
+        {
+            return;
+        }
+
+        int frameIndex = damage * 4;
+
+        if (crackFrames[frameIndex] != null)
+        {
+            hallRenderer.sprite = crackFrames[frameIndex];
+        }
     }
 }

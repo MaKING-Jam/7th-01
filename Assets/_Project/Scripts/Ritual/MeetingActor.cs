@@ -58,10 +58,15 @@ public class MeetingActor : MonoBehaviour
     /// <summary>깨어남: 주인공 쪽으로 고개를 돌리고 그대로 유지.</summary>
     public void Awaken(Vector3 lookAt, float delay = 0f)
     {
-        if (IsAwake) return;
+        if (IsAwake)
+        {
+            return;
+        }
+
         IsAwake = true;
-        awakeDir = SnapToDir(lookAt - transform.position);
-        Run(AwakenRoutine(awakeDir, delay));
+
+        // 설득 상태만 기록하고 현재 방향은 유지
+        awakeDir = Facing;
     }
 
     Dir awakeDir;
