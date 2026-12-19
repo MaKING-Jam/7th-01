@@ -15,6 +15,7 @@ public sealed class OpeningWakeSequence : MonoBehaviour
     [SerializeField] private Sprite[] jeongSideFrames;
     [SerializeField, Min(0.1f)] private float jeongWalkSpeed = 4f;
 
+    private IntroCutscene introAudio;
     private GameState state;
     private MapTransitionManager map;
     private DialogueSystem dialogueSystem;
@@ -36,6 +37,7 @@ public sealed class OpeningWakeSequence : MonoBehaviour
     /// <summary>컷신의 화면이 아직 검고 입력이 잠겨 있는 동안 필요한 객체 확인.</summary>
     public bool Prepare()
     {
+        introAudio = GetComponent<IntroCutscene>();
         state = GameState.I;
         map = MapTransitionManager.I;
         dialogueSystem = DialogueSystem.I;
@@ -140,6 +142,7 @@ public sealed class OpeningWakeSequence : MonoBehaviour
         }
 
         // 문 열리는 연출: 원본 정 씨 스프라이트가 문 옆에서 플레이어 쪽으로 접근.
+        if (introAudio != null) introAudio.PlayOpeningDoor();
         if (CreateJeong())
         {
             Vector3 target = player.transform.position + new Vector3(1.7f, 0.1f, 0f);
@@ -176,7 +179,7 @@ public sealed class OpeningWakeSequence : MonoBehaviour
                 segmentCompleted = true;
                 // 대화 직후 이동 애니메이션 / 다음 대사까지 빈 프레임 없이 잠금.
                 AcquireMotionLock();
-            });
+            }, true); // 빈집 오프닝에서만 타이핑 및 타이핑음 사용
         }
         catch (Exception e)
         {
@@ -222,6 +225,8 @@ public sealed class OpeningWakeSequence : MonoBehaviour
         jeong.flipX = target.x > jeong.transform.position.x;
         float elapsed = 0f;
         int[] steps = { 0, 1, 0, 2 };
+        if (introAudio != null && (jeong.transform.position - target).sqrMagnitude > 0.0025f)
+            introAudio.StartCutsceneFootsteps(true);
 
         while (jeong != null && (jeong.transform.position - target).sqrMagnitude > 0.0025f)
         {
@@ -235,6 +240,7 @@ public sealed class OpeningWakeSequence : MonoBehaviour
             yield return null;
         }
 
+        if (introAudio != null) introAudio.StopCutsceneFootsteps();
         if (jeong != null)
             jeong.sprite = jeongSideFrames[0];
     }
@@ -256,6 +262,7 @@ public sealed class OpeningWakeSequence : MonoBehaviour
 
     public void Cleanup()
     {
+        if (introAudio != null) introAudio.StopCutsceneFootsteps();
         CompleteTransitionHold();
         ReleaseMotionLock();
         if (wakeMarker != null) Destroy(wakeMarker);

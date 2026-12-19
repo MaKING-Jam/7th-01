@@ -40,6 +40,9 @@ public class DialogueSystem : MonoBehaviour
 
     private bool ritualActive;
     private bool instantTyping;
+    private bool useOpeningTyping;
+    private bool playTypingSound;
+    private float nextTypingSound;
     private float baseFontSize;
     private float currentSpeed;
     private float visibleChars;
@@ -130,6 +133,12 @@ public class DialogueSystem : MonoBehaviour
 
     public bool PlayLines(DialogueLine[] lines, Action completed = null)
     {
+        return PlayLines(lines, completed, false);
+    }
+
+    // 기존 호출자의 연출은 그대로 유지. 빈집 오프닝만 타이핑/사운드 사용.
+    public bool PlayLines(DialogueLine[] lines, Action completed, bool openingTyping)
+    {
         if (IsPlaying || lines == null || !isActiveAndEnabled)
         {
             return false;
@@ -143,6 +152,7 @@ public class DialogueSystem : MonoBehaviour
         }
 
         currentLines = lines;
+        useOpeningTyping = openingTyping;
         currnetIndex = 0;
         onComplete = completed;
 
@@ -193,17 +203,26 @@ public class DialogueSystem : MonoBehaviour
                 return;
             }
 
-            if(visibleChars < pageEnd)
+            // Z 입력은 문장 완성 또는 페이지 이동만 처리한다.
+            return;
+        }
+
+        // 키를 누르지 않아도 타이핑이 진행되도록 (오프닝 opt-in에만 해당).
+        if(visibleChars < pageEnd)
+        {
+            int previousVisible = Mathf.FloorToInt(visibleChars);
+            visibleChars = Mathf.Min(pageEnd, visibleChars + currentSpeed * Time.unscaledDeltaTime);
+            bodyText.maxVisibleCharacters = Mathf.FloorToInt(visibleChars);
+
+            if(playTypingSound && Mathf.FloorToInt(visibleChars) > previousVisible &&
+                Time.unscaledTime >= nextTypingSound)
             {
-                visibleChars = Mathf.Min(pageEnd, visibleChars + currentSpeed * Time.unscaledDeltaTime);
-
-                bodyText.maxVisibleCharacters = Mathf.FloorToInt(visibleChars);
-
-                if(visibleChars >= pageEnd)
-                {
-                    CompletePage();
-                }
+                AudioManager.I?.Play(Sfx.Text);
+                nextTypingSound = Time.unscaledTime + 0.10f;
             }
+
+            if(visibleChars >= pageEnd)
+                CompletePage();
         }
     }
 
@@ -258,6 +277,7 @@ public class DialogueSystem : MonoBehaviour
         }
 
         visibleChars = instantTyping ? pageEnd : first;
+        nextTypingSound = Time.unscaledTime;
 
         bodyText.maxVisibleCharacters = Mathf.FloorToInt(visibleChars);
         nextIndicator.SetActive(visibleChars >= pageEnd);
@@ -302,8 +322,10 @@ public class DialogueSystem : MonoBehaviour
     private void ApplyTextEffects(DialogueLine line)
     {
         // 기본 출력 설정 초기화
-        currentSpeed = typingSpeed;
-        instantTyping = true;
+        currentSpeed = useOpeningTyping && line.fx != null && line.fx.Contains("slow")
+            ? typingSpeed * 0.5f : typingSpeed;
+        instantTyping = !useOpeningTyping || (line.fx != null && line.fx.Contains("big"));
+        playTypingSound = useOpeningTyping && !instantTyping && line.type != "narration";
         bodyText.fontSize = baseFontSize;
 
         bodyText.color = line.type == "system" ? new Color32(201, 160, 106, 255) : new Color32(242, 236, 223, 255);
@@ -314,6 +336,8 @@ public class DialogueSystem : MonoBehaviour
     private void EndDialogue(bool notify)
     {
         IsPlaying = false;
+        useOpeningTyping = false;
+        playTypingSound = false;
 
         if(dialogueRoot != null)
         {

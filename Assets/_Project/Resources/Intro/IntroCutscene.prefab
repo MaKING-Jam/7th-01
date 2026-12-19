@@ -54,6 +54,10 @@ MonoBehaviour:
   dialogueBox: {fileID: 21300000, guid: 019b4e1d5e08bf64ab08d5559791f1dd, type: 3}
   font: {fileID: 11400000, guid: ad560ddf76053e7418cbd4e15082427b, type: 2}
   fadeSeconds: 1
+  bottleDrop: {fileID: 8300000, guid: 326cf19db3db4ceba64717bae8e6f00e, type: 3}
+  dragging: {fileID: 8300000, guid: f18e5b92695143ebb77ebd347e4d9628, type: 3}
+  doorOpen: {fileID: 8300000, guid: 578e439d709a494cb0cad5367b490e51, type: 3}
+  footstepsClip: {fileID: 8300000, guid: 640eb80047d378a4fab367bcd39ca455, type: 3}
 --- !u!114 &114101
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -16,6 +16,15 @@ public sealed class IntroCutscene : MonoBehaviour
     [SerializeField] private TMP_FontAsset font;
     [SerializeField, Min(0f)] private float fadeSeconds = 1f;
 
+    [Header("인트로 전용 효과음 (기존 AudioManager와 독립적으로 재생/정지)")]
+    [SerializeField] private AudioClip bottleDrop;
+    [SerializeField] private AudioClip dragging;
+    [SerializeField] private AudioClip doorOpen;
+    [SerializeField] private AudioClip footstepsClip;
+    private AudioSource sceneSfx, cutsceneFootsteps;
+    private const float TypingSoundInterval = 0.10f;
+    private const float FootstepLoopEnd = 2.8f;
+
     private static IntroCutscene instance;
     private static bool skipNextVillage;
     private static int handledVillage = int.MinValue;
@@ -337,6 +346,9 @@ public sealed class IntroCutscene : MonoBehaviour
                 yield return FadeCurtain(curtain.color.a, 1f, fadeSeconds * 0.5f);
         }
 
+        // 암전 중 발소리/끌리는 소리가 방으로 넘어가지 않도록 정리.
+        StopCutsceneFootsteps();
+        if (sceneSfx != null) sceneSfx.Stop();
         AudioManager.I?.StopAmbience(fadeSeconds);
         // 아직 완전한 암전일 때 기존 빈집으로 이동. Village 씬/맵 코드는 수정하지 않는다.
         if (autoVillage)
@@ -398,8 +410,16 @@ public sealed class IntroCutscene : MonoBehaviour
         Canvas.ForceUpdateCanvases();
         body.ForceMeshUpdate();
 
+        // dialogue.json의 각 연출 대사 시작에서 한 번만 재생 (페이지/스킵과 무관).
         if (cut == 0 && index == 2)
             AudioManager.I?.Play(Sfx.PhoneNotify);
+        else if (cut == 2 && index == 2)
+            PlaySceneSfx(bottleDrop, 0.95f);
+        else if (cut == 3 && index == 2)
+        {
+            PlaySceneSfx(dragging, 0.85f);
+            StartCutsceneFootsteps(false);
+        }
 
         bool slow = HasFx(line, "slow");
         if (HasFx(line, "shake")) shake = 1f;
@@ -418,6 +438,7 @@ public sealed class IntroCutscene : MonoBehaviour
             }
             // 기존 대화창처럼 첫 Z는 아직 안 보인 글자를 완성, 다음 Z는 다음 문장.
             float visible = first;
+            float nextTypingSound = Time.unscaledTime;
             body.maxVisibleCharacters = first;
             advance.gameObject.SetActive(first >= end);
             yield return null;
@@ -430,12 +451,58 @@ public sealed class IntroCutscene : MonoBehaviour
                     visible = end;
                 }
                 else
+                {
+                    int previousVisible = Mathf.FloorToInt(visible);
                     visible = Mathf.Min(end, visible + (slow ? 16f : 42f) * Time.unscaledDeltaTime);
+                    // 0.09초짜리 기존 타이핑음. 연출 지문에는 넣지 않아 효과음을 가리지 않는다.
+                    // Z로 즉시 완성하거나 다 읽은 문장에서는 재생하지 않는다.
+                    if (line.type != "narration" && Mathf.FloorToInt(visible) > previousVisible &&
+                        Time.unscaledTime >= nextTypingSound)
+                    {
+                        AudioManager.I?.Play(Sfx.Text);
+                        nextTypingSound = Time.unscaledTime + TypingSoundInterval;
+                    }
+                }
                 body.maxVisibleCharacters = Mathf.FloorToInt(visible);
                 advance.gameObject.SetActive(visible >= end);
                 yield return null;
             }
         }
+    }
+
+    // 컷신 자체 AudioSource를 사용해 플레이어 걷기 제어와 충돌하지 않는다.
+    // 인트로 프리팹이 파괴되면 효과음도 함께 정지한다.
+    private AudioSource CreateSfxSource()
+    {
+        var source = gameObject.AddComponent<AudioSource>();
+        source.playOnAwake = false;
+        source.spatialBlend = 0f;
+        return source;
+    }
+
+    private void PlaySceneSfx(AudioClip clip, float volume)
+    {
+        if (clip == null) return;
+        if (sceneSfx == null) sceneSfx = CreateSfxSource();
+        sceneSfx.PlayOneShot(clip, volume);
+    }
+
+    public void PlayOpeningDoor() => PlaySceneSfx(doorOpen, 0.90f);
+
+    public void StartCutsceneFootsteps(bool loop)
+    {
+        if (footstepsClip == null) return;
+        if (cutsceneFootsteps == null) cutsceneFootsteps = CreateSfxSource();
+        cutsceneFootsteps.Stop();
+        cutsceneFootsteps.clip = footstepsClip;
+        cutsceneFootsteps.volume = 0.5f; // 기존 AudioManager의 발소리 볼륨과 동일
+        cutsceneFootsteps.loop = loop;
+        cutsceneFootsteps.Play();
+    }
+
+    public void StopCutsceneFootsteps()
+    {
+        if (cutsceneFootsteps != null) cutsceneFootsteps.Stop();
     }
 
     private static bool HasFx(DialogueLine line, string key)
@@ -467,6 +534,10 @@ public sealed class IntroCutscene : MonoBehaviour
             previousLock = false;
             state.InputLocked = true;
         }
+        // 정 씨의 걸음은 파일 끝 무음 구간 전에 되감는다 (기존 2.8초 설정).
+        if (cutsceneFootsteps != null && cutsceneFootsteps.loop && cutsceneFootsteps.isPlaying &&
+            cutsceneFootsteps.time >= FootstepLoopEnd)
+            cutsceneFootsteps.time = 0f;
         if (!started || picture == null || !picture.enabled || !dialogue.gameObject.activeSelf) return;
         if (shake > 0f)
         {
