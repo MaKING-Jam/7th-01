@@ -116,6 +116,31 @@ public class AudioManager : MonoBehaviour
         footstep.volume = SfxVolume[Sfx.Footstep];
     }
 
+    // ── 박수 의식 소리 ──────────────────────────────────────
+    // 의식 시작 → BGM 즉시 멈춤, 끝 → 멈춘 자리부터 이어서.
+    // 짝 신호 0·1번 = 이장님 박수(single), 2번 = 주민들 박수(crowd). ChiefMovement와 같은 나눔.
+    void OnEnable()
+    {
+        GameEvents.RitualStarted += OnRitualStarted;
+        GameEvents.RitualEnded += OnRitualEnded;
+        RitualManager.Clapped += OnRitualClapped;
+    }
+
+    void OnDisable()
+    {
+        GameEvents.RitualStarted -= OnRitualStarted;
+        GameEvents.RitualEnded -= OnRitualEnded;
+        RitualManager.Clapped -= OnRitualClapped;
+    }
+
+    void OnRitualStarted(Landmark l) { if (!shuttingDown && bgm != null) PauseBgm(); }
+    void OnRitualEnded(bool success) { if (!shuttingDown && bgm != null) ResumeBgm(); }
+    void OnRitualClapped(int index)
+    {
+        if (shuttingDown || sfx == null) return;
+        Play(index < 2 ? Sfx.ClapSingle : Sfx.ClapCrowd);
+    }
+
     // Play 종료/앱 종료에서는 자식 AudioSource가 먼저 파괴될 수 있다.
     void OnApplicationQuit() => shuttingDown = true;
 

@@ -106,6 +106,7 @@ public class RitualManager : MonoBehaviour
             !locked &&
             Input.GetKeyDown(KeyCode.Space))
         {
+            AudioManager.I?.Play(Sfx.ClapSingle);   // 엇박 박수도 소리는 남 (눈에 띄는 실수)
             if (player != null)
             {
                 player.GetComponent<PlayerAnimation>()
@@ -201,6 +202,7 @@ public class RitualManager : MonoBehaviour
             if (!judged && Input.GetKeyDown(KeyCode.Space))
             {
                 player.GetComponent<PlayerAnimation>()?.PlayClap();
+                AudioManager.I?.Play(Sfx.ClapSingle);   // 내 박수 소리
 
                 judged = true;
                 success = player.Facing == correct;
