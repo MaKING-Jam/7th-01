@@ -325,6 +325,8 @@ MonoBehaviour:
   escapeBg: {fileID: 1469969579}
   hiddenBg: {fileID: 1900200001}
   sacrificeBg: {fileID: 1900100001}
+  doorOpen: {fileID: 8300000, guid: 578e439d709a494cb0cad5367b490e51, type: 3}
+  pageTurn: {fileID: 8300000, guid: ecbac2b1cada4dcdae9eb4ec0af10a94, type: 3}
   endCard: {fileID: 1508040958}
   titleScene: Title
   useDebugEnding: 1

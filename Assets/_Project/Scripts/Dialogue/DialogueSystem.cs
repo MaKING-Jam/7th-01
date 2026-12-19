@@ -64,6 +64,7 @@ public class DialogueSystem : MonoBehaviour
     private Vector3 portraitBaseScale;
     // 기본 목표/키 HUD는 마을 탐색 전용. Ending의 대사 프리팹은 대화할 때만 켠다.
     private bool ShowsExplorationHud => gameObject.scene.name == "Village";
+    private bool UsesEndingCutsceneLayout => gameObject.scene.name == "Ending";
     private const string IdleHint = "목표: 마을을 둘러보고 단서를 찾기\n방향키 이동    Z 대화·조사    Space 박수\nE 인벤토리 선택 모드    방향키 아이템 선택";
     private string tutorialHint;
     private string CurrentIdleHint => string.IsNullOrEmpty(tutorialHint) ? IdleHint : tutorialHint;
@@ -85,9 +86,6 @@ public class DialogueSystem : MonoBehaviour
         }
 
         I = this;
-
-        baseFontSize = bodyText.fontSize;
-        baseBodySize = bodyText.rectTransform.sizeDelta;
 
         bodyText.enableAutoSizing = false;
         bodyText.enableWordWrapping = true;
@@ -122,12 +120,73 @@ public class DialogueSystem : MonoBehaviour
             nameTagFade = GetFadeGroup(nameTag);
         }
 
+        if (UsesEndingCutsceneLayout) ApplyEndingCutsceneLayout();
+        baseFontSize = bodyText.fontSize;
+        baseBodySize = bodyText.rectTransform.sizeDelta;
+
         if (ShowsExplorationHud)
         {
             RaisePortraitFrameOrder();
             CreateIdleLocation();
         }
         ShowIdleHud();
+    }
+
+    // 오프닝 컷신과 같은 480×270 디자인 좌표, 프레임과 Galmuri를 그대로 사용.
+    // Ending의 인스턴스만 조정하므로 Village/Hall 프리팹 및 초상화는 변하지 않는다.
+    private void ApplyEndingCutsceneLayout()
+    {
+        var root = dialogueRoot.transform as RectTransform;
+        if (root != null) SetCenteredRect(root, Vector2.zero, new Vector2(480, 270));
+        var canvas = dialogueRoot.GetComponentInParent<Canvas>(true);
+        if (canvas != null)
+        {
+            canvas.pixelPerfect = true;
+            var scaler = canvas.GetComponent<CanvasScaler>();
+            if (scaler != null)
+            {
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(480, 270);
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            }
+        }
+
+        SetCenteredRect(dialogueBox, new Vector2(0, -97), new Vector2(306, 64));
+        SetCenteredRect(nameText.rectTransform, new Vector2(-4, 23), new Vector2(282, 15));
+        SetCenteredRect(bodyText.rectTransform, new Vector2(-4, -3), new Vector2(282, 36));
+        nameText.alignment = TextAlignmentOptions.MidlineLeft;
+        bodyText.alignment = TextAlignmentOptions.TopLeft;
+        nameText.fontSize = bodyText.fontSize = 11f;
+        nameText.enableAutoSizing = bodyText.enableAutoSizing = false;
+        nameText.richText = bodyText.richText = false;
+        nameText.color = GameTextPalette.BlueGray;
+        bodyText.color = GameTextPalette.White;
+
+        if (nextIndicator != null)
+        {
+            var indicator = nextIndicator.GetComponent<TMP_Text>();
+            if (indicator != null)
+            {
+                SetCenteredRect(indicator.rectTransform, new Vector2(133, -23), new Vector2(32, 13));
+                indicator.fontSize = 10f;
+                indicator.alignment = TextAlignmentOptions.MidlineRight;
+                indicator.color = GameTextPalette.White;
+                indicator.text = "Z ▼";
+            }
+        }
+        if (nameTag != null) nameTag.SetActive(false);
+        if (portrait != null) portrait.gameObject.SetActive(false);
+        var frame = dialogueRoot.transform.Find("UI_PortraitFrame");
+        if (frame != null) frame.gameObject.SetActive(false);
+    }
+
+    private static void SetCenteredRect(RectTransform rect, Vector2 position, Vector2 size)
+    {
+        if (rect == null) return;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.localScale = Vector3.one;
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
     }
 
     private void OnEnable()
@@ -324,10 +383,10 @@ public class DialogueSystem : MonoBehaviour
         DialogueLine line = currentLines[currnetIndex];
 
         nameText.text = line.speaker;
-        nameText.color = GameTextPalette.White;
+        nameText.color = UsesEndingCutsceneLayout ? GameTextPalette.BlueGray : GameTextPalette.White;
         bool hasSpeaker = !string.IsNullOrEmpty(line.speaker);
         nameText.gameObject.SetActive(hasSpeaker);
-        if (nameTag != null) nameTag.SetActive(hasSpeaker);
+        if (nameTag != null) nameTag.SetActive(hasSpeaker && !UsesEndingCutsceneLayout);
 
         ShowPortrait(line);
 
@@ -393,6 +452,11 @@ public class DialogueSystem : MonoBehaviour
 
     private void ShowPortrait(DialogueLine line)
     {
+        if (UsesEndingCutsceneLayout)
+        {
+            if (portrait != null) portrait.gameObject.SetActive(false);
+            return;
+        }
         string id = ResolvePortraitId(line);
         Sprite sprite = GetPortrait(id);
 
@@ -560,12 +624,12 @@ public class DialogueSystem : MonoBehaviour
         bool slow = line.fx != null && line.fx.Contains("slow");
         bool small = line.fx != null && line.fx.Contains("small");
 
-        currentSpeed = slow ? typingSpeed * 0.5f : typingSpeed;
+        currentSpeed = UsesEndingCutsceneLayout ? (slow ? 16f : 42f) : (slow ? typingSpeed * 0.5f : typingSpeed);
         // 일반 대화(나의 독백 포함)는 별도 오프닝 옵션 없이도 타이핑한다.
         // 일반 시스템 안내/지문의 즉시 표시 및 Hall의 big 단독 순간 강조는 유지.
         bool spoken = line.type == "line" || line.type == "thought" || !string.IsNullOrEmpty(line.speaker);
-        bool shouldType = useOpeningTyping || spoken;
-        instantTyping = !slow && (!shouldType || (big && !ShowsExplorationHud));
+        bool shouldType = useOpeningTyping || spoken || UsesEndingCutsceneLayout;
+        instantTyping = !slow && (!shouldType || (big && !ShowsExplorationHud && !UsesEndingCutsceneLayout));
         playTypingSound = !instantTyping && line.type != "narration";
 
         // 매 줄 원래 글자 크기부터 다시 계산 (강조가 다음 대사에 남지 않음).
