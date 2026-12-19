@@ -23,7 +23,7 @@ PrefabInstance:
     - target: {fileID: 4049726516524336323, guid: c6936692fa393e34086fe42cb818e68c, type: 3}
       propertyPath: side
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 21300000, guid: d649eb9ae2e30f146a7cbd1ae0d92bb7, type: 3}
     - target: {fileID: 4049726516524336323, guid: c6936692fa393e34086fe42cb818e68c, type: 3}
       propertyPath: spriteKey
       value: villager2
@@ -63,19 +63,19 @@ PrefabInstance:
     - target: {fileID: 4049726516524336323, guid: c6936692fa393e34086fe42cb818e68c, type: 3}
       propertyPath: sideClap.Array.data[0]
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 21300000, guid: 1316c0109f3a4f841b9954c40f2a3857, type: 3}
     - target: {fileID: 4049726516524336323, guid: c6936692fa393e34086fe42cb818e68c, type: 3}
       propertyPath: sideClap.Array.data[1]
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 21300000, guid: 38cf0bf56a0a4064da9ccd629636cc82, type: 3}
     - target: {fileID: 4049726516524336323, guid: c6936692fa393e34086fe42cb818e68c, type: 3}
       propertyPath: sideWalk.Array.data[0]
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 21300000, guid: 95421460799d43747abb1c81af2c95e5, type: 3}
     - target: {fileID: 4049726516524336323, guid: c6936692fa393e34086fe42cb818e68c, type: 3}
       propertyPath: sideWalk.Array.data[1]
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 21300000, guid: 4f777e02997bf60499481d99e128908f, type: 3}
     - target: {fileID: 6828538507206443254, guid: c6936692fa393e34086fe42cb818e68c, type: 3}
       propertyPath: m_Name
       value: Villager_villager2

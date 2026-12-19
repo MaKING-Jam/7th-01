@@ -11,19 +11,23 @@ PrefabInstance:
     - target: {fileID: 852769100950422435, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: c8935749d39979e4c96aaa3fb3886e6b, type: 3}
+      objectReference: {fileID: 21300000, guid: 7a628128bd5dcb34a8583e720e052978, type: 3}
     - target: {fileID: 852769100950422435, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: m_WasSpriteAssigned
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
+      propertyPath: up
+      value: 
+      objectReference: {fileID: 21300000, guid: e5ab2c984acbbd74c95e0b6832ae235b, type: 3}
+    - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: down
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 21300000, guid: 7a628128bd5dcb34a8583e720e052978, type: 3}
     - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: side
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 21300000, guid: 9f84f7078e4b0434e9180ae5bb83b2b6, type: 3}
     - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: idleFacing
       value: 2
@@ -32,6 +36,10 @@ PrefabInstance:
       propertyPath: villagerId
       value: park
       objectReference: {fileID: 0}
+    - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
+      propertyPath: upClap.Array.data[0]
+      value: 
+      objectReference: {fileID: 21300000, guid: 300ee040f82828f4c80f480ba91cdbdd, type: 3}
     - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: upClap.Array.data[1]
       value: 
@@ -47,7 +55,7 @@ PrefabInstance:
     - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: downClap.Array.data[0]
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 21300000, guid: ca6f7263a84dd664ebe7831cc53dfbba, type: 3}
     - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: downClap.Array.data[1]
       value: 
@@ -55,15 +63,15 @@ PrefabInstance:
     - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: downWalk.Array.data[0]
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 21300000, guid: b0c69cf3ee0ef7341bcffb70f28966e2, type: 3}
     - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: downWalk.Array.data[1]
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 21300000, guid: 285501cc99c1d644996db7c258015006, type: 3}
     - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: sideClap.Array.data[0]
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 21300000, guid: f4721f7ef5b274345aa4d20f65c2667d, type: 3}
     - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: sideClap.Array.data[1]
       value: 
