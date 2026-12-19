@@ -19,14 +19,14 @@ public class SuspicionScreenFx : MonoBehaviour
     [Header("50~79 (불안)")]
     [SerializeField] float uneasySaturation = -35f;                       // -100 = 흑백
     [SerializeField] Color screenTint = new Color32(216, 72, 60, 255);
-    [SerializeField, Range(0f, 1f)] float uneasyTintAlpha = 0.13f;
+    [SerializeField, Range(0f, 1f)] float uneasyTintAlpha = 0.055f;
 
     [Header("80 이상 (위험)")]
     [SerializeField] float dangerSaturation = -55f;
-    [SerializeField, Range(0f, 1f)] float dangerTintAlpha = 0.25f;
+    [SerializeField, Range(0f, 1f)] float dangerTintAlpha = 0.11f;
     [SerializeField] Color vignetteColor = new Color(0.45f, 0f, 0f);
-    [SerializeField] float vignetteIntensity = 0.45f;
-    [SerializeField] float vignetteSmoothness = 0.45f;
+    [SerializeField] float vignetteIntensity = 0.23f;
+    [SerializeField] float vignetteSmoothness = 0.32f;
 
     [Header("테스트용")]
     [Tooltip("0 이상이면 GameState 대신 이 값을 의심 수치로 씀. 평소엔 -1")]
