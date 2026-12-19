@@ -86,6 +86,7 @@ GameObject:
   - component: {fileID: 2904081479441536191}
   - component: {fileID: 4913351668167202146}
   - component: {fileID: 2835015901160084744}
+  - component: {fileID: 1879413409450473288}
   m_Layer: 5
   m_Name: HUD_Clock
   m_TagString: Untagged
@@ -110,7 +111,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -30.6, y: -26.1}
+  m_AnchoredPosition: {x: -30.599976, y: -26.099976}
   m_SizeDelta: {x: 46, y: 46}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4913351668167202146
@@ -151,3 +152,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &1879413409450473288
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6156628607378173293}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0598cb7263fca8c4e9f0dc7f7b15410b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  dayText: {fileID: 0}
+  clockFill: {fileID: 7280844382047694544}
+  dayFormat: "{0}\uC77C\uCC28"
