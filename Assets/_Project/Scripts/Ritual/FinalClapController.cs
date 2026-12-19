@@ -43,6 +43,11 @@ public class FinalClapController : MonoBehaviour
     [SerializeField] private Sprite[] crackFrames;        // Map_Hall_event_00 ~ _12
     [SerializeField] private float crackFps = 7f;
 
+    [Header("무너진 뒤 주민 퇴장")]
+    [SerializeField] private Transform exitPoint;          // 대청 출구. 비우면 씬의 "HallExit" 오브젝트, 그것도 없으면 화면 아래로
+    [SerializeField] private Vector2 exitStagger = new Vector2(0f, 1.5f);   // 한 명씩 엇갈려 일어나게
+    [SerializeField] private float exitMaxWait = 6f;       // 이 시간이 지나면 다 못 나가도 엔딩으로
+
     [Header("타이밍")]
     [SerializeField] private float responseWindow = 1.25f; // 칸마다 응답 창
     [SerializeField] private float wavePause = 0.8f;       // 웨이브 사이 숨 고르기
@@ -116,6 +121,8 @@ public class FinalClapController : MonoBehaviour
     private IEnumerator Run()
     {
         IsRunning = true;
+        // 회의 중 빠진 주민(빈 방석)이 있으니 시작할 때 다시 찾음
+        villagers = FindObjectsOfType<Villager>();
         gauge = MaxGauge;
         breakCount = 0;
         followShown = false;
@@ -295,7 +302,49 @@ public class FinalClapController : MonoBehaviour
         if (root != null) root.SetActive(false);
         yield return PlayCrack();
         Collapsed?.Invoke();
-        yield return Say("final_collapse");
+        yield return Say("final_collapse");   // 마지막 줄: "주민들이 하나둘 일어나 대청 밖으로 나간다"
+        yield return VillagersLeave();
+    }
+
+    /// <summary>무너진 이장님을 두고 주민 전원(이름 있는 주민 + 일반 주민)이 출구로 걸어 나감.</summary>
+    private IEnumerator VillagersLeave()
+    {
+        Vector3 exit = ExitPosition();
+        int count = 0;
+        foreach (var v in villagers)
+        {
+            if (v == null || !v.gameObject.activeInHierarchy) continue;
+            v.WalkOut(exit, UnityEngine.Random.Range(exitStagger.x, exitStagger.y));
+            count++;
+        }
+        Debug.Log($"[FinalClap] 주민 {count}명 퇴장 → {exit}");
+
+        float t = 0f;
+        while (t < exitMaxWait && !AllLeft())
+        {
+            yield return null;
+            t += Time.deltaTime;
+        }
+        yield return new WaitForSeconds(0.5f);   // 텅 빈 대청을 잠깐 보여 줌
+    }
+
+    private Vector3 ExitPosition()
+    {
+        if (exitPoint != null) return exitPoint.position;
+
+        var named = GameObject.Find("HallExit");
+        if (named != null) return named.transform.position;
+
+        // 출구가 없으면 화면 아래 밖으로 (화면 높이 270px = 16.875칸, 반 + 여유)
+        Vector3 c = Camera.main != null ? Camera.main.transform.position : Vector3.zero;
+        return new Vector3(c.x, c.y - 10f, 0f);
+    }
+
+    private bool AllLeft()
+    {
+        foreach (var v in villagers)
+            if (v != null && v.gameObject.activeInHierarchy && !v.HasLeft) return false;
+        return true;
     }
 
     private IEnumerator PlayCrack()

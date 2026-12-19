@@ -134,8 +134,9 @@ public class RitualManager : MonoBehaviour
     /// <summary>
     /// 의식을 지금 바로 시작. 회의 라운드 사이 의식, 삼박 마무리, 디버그 키에서 호출.
     /// forced를 주면 그 장소로, 안 주면 씬의 마커 중 랜덤.
+    /// onEnded를 주면 의식이 끝날 때 성공 여부로 불러 줌 (의식을 못 시작해도 불러서 회의 진행이 멈추지 않게).
     /// </summary>
-    public void TriggerRitual(Landmark? forced = null)
+    public void TriggerRitual(Landmark? forced = null, System.Action<bool> onEnded = null)
     {
         if(MapTransitionManager.I != null && MapTransitionManager.I.IsIndoors)
         {
@@ -147,8 +148,18 @@ public class RitualManager : MonoBehaviour
         LandmarkMarker target = PickMarker(forced);
         if (target == null) return;
 
+        endedCallback = onEnded;
         StartCoroutine(RitualRoutine(target));
     }
+
+    /// <summary>
+    /// v4 삼박 마무리: 1·2일차 마무리 회의 끝 "이장님을 보고 박수". 의식 판정 그대로 (놓치면 의심 +30).
+    /// Hall 씬 이장님 자리에 ChiefHouse 마커가 있어야 함.
+    /// A 사용 예: RitualManager.I.TriggerClosingClap(ok => DialogueSystem.I.TryPlay("day_meeting_close_after", NextDay));
+    /// </summary>
+    public void TriggerClosingClap(System.Action<bool> onEnded) => TriggerRitual(Landmark.ChiefHouse, onEnded);
+
+    private System.Action<bool> endedCallback;
 
     private IEnumerator RitualRoutine(LandmarkMarker target)
     {
@@ -224,6 +235,11 @@ public class RitualManager : MonoBehaviour
 
         IsActive = false;
         GameEvents.RaiseRitualEnded(success);
+
+        // 부른 쪽에 결과 전달 (한 번만)
+        var cb = endedCallback;
+        endedCallback = null;
+        cb?.Invoke(success);
         ResetTimer();
     }
 
