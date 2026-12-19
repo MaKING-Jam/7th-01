@@ -115,7 +115,7 @@ public class DialogueSystem : MonoBehaviour
 
         if (ShowsExplorationHud)
         {
-            RaiseHudSpriteOrders();
+            RaisePortraitFrameOrder();
             CreateIdleLocation();
         }
         ShowIdleHud();
@@ -428,19 +428,15 @@ public class DialogueSystem : MonoBehaviour
         if (nameTagFade != null) nameTagFade.alpha = alpha;
     }
 
-    private void RaiseHudSpriteOrders()
+    private void RaisePortraitFrameOrder()
     {
-        // Canvas 아래의 SpriteRenderer들은 일반 월드 스프라이트처럼 정렬된다.
-        // 초상화 프레임뿐 아니라 HUD 전체를 캐릭터 앞에 두되,
-        // 프레임·인벤토리 슬롯·아이템 사이의 기존 상대 순서는 유지한다.
-        var canvas = dialogueRoot.GetComponentInParent<Canvas>(true);
-        if (canvas == null) return;
-        var root = canvas.rootCanvas;
-        foreach (var renderer in root.GetComponentsInChildren<SpriteRenderer>(true))
-        {
-            if (renderer.sortingOrder < 900)
-                renderer.sortingOrder += 1000;
-        }
+        // 실제 Village의 DialogueRoot 직속 초상화 프레임만 캐릭터 위에 둔다.
+        // 게임 화면 배경/HUD 전체나 NPC의 SpriteRenderer는 건드리지 않는다.
+        var frame = dialogueRoot.transform.Find("UI_PortraitFrame");
+        if (frame == null) return;
+        var frameRenderer = frame.GetComponent<SpriteRenderer>();
+        if (frameRenderer != null)
+            frameRenderer.sortingOrder = Mathf.Max(frameRenderer.sortingOrder, 10);
     }
 
     private void CreateIdleLocation()
