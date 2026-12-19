@@ -60,10 +60,16 @@ public class GameState : MonoBehaviour
     readonly HashSet<string> clues      = new HashSet<string>();
     readonly HashSet<string> pressClues = new HashSet<string>();
     readonly HashSet<string> awakened   = new HashSet<string>();
+    private readonly HashSet<string> collectedPressHistory = new HashSet<string>();
 
     public IReadOnlyCollection<string> Clues      => clues;       // 설득 단서 ID
     public IReadOnlyCollection<string> PressClues => pressClues;  // 취재 단서 ID (v2)
     public IReadOnlyCollection<string> Awakened   => awakened;    // 깨운 주민 ID
+
+    public bool HasEverCollectedPressClue(string id)
+    {
+        return collectedPressHistory.Contains(id);
+    }
 
     /// <summary>설득 단서 획득. 처음 얻었을 때만 ClueCollected 발생.</summary>
     public void AddClue(string id)
@@ -72,7 +78,11 @@ public class GameState : MonoBehaviour
     }
 
     /// <summary>취재 단서 획득 (v2). 계약상 이벤트 없음.</summary>
-    public void AddPressClue(string id) => pressClues.Add(id);
+    public void AddPressClue(string id)
+    {
+        pressClues.Add(id);
+        collectedPressHistory.Add(id);
+    }
 
     /// <summary>소지품 검사에서 압수 (v2).</summary>
     public void RemovePressClue(string id) => pressClues.Remove(id);
@@ -117,6 +127,7 @@ public class GameState : MonoBehaviour
     {
         Suspicion = 0;
         clues.Clear(); 
+        collectedPressHistory.Clear();
         pressClues.Clear(); 
         awakened.Clear();
         InDialogue = false; 

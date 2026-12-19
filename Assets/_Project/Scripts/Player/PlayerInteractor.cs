@@ -28,6 +28,11 @@ public class PlayerInteractor : MonoBehaviour
 
     void Update()
     {
+        if (ClueInventoryUI.I != null && ClueInventoryUI.I.IsSelecting)
+        {
+            return;
+        }
+
         if (ritualActive)
         {
             return;
