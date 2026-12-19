@@ -36,7 +36,7 @@ public class DayMeetingController : MonoBehaviour
     [SerializeField] private float exitSpeed = 3f;
 
     [Header("소지품 검사 연동")]
-    [SerializeField] private bool useBagCheck;
+    [SerializeField] private bool useBagCheck = true;
     [SerializeField] private UnityEvent startBagCheck;
 
     private PlayerController player;
@@ -260,34 +260,34 @@ public class DayMeetingController : MonoBehaviour
 
             yield return Say(reviewKey);
 
-            // 4. 소지품 검사
-            if (useBagCheck || (autoInstalled && BagCheckController.I != null))
+            // 4. 소지품 검사: 자동 연결된 회의도 반드시 검사 단계로 들어간다.
+            // 기존 UnityEvent 대신 원본 검사 컨트롤러의 완료 콜백으로 연동한다.
+            if (useBagCheck || autoInstalled)
             {
-                var bag = BagCheckController.I;
+                var bag = MeetingBagCheckReference.EnsureAvailable();
                 bagCheckFinished = false;
-
-                // 팀원의 기존 직접 연결을 우선한다. 없으면 이미 배치된 검사 컨트롤러 사용.
-                if (startBagCheck != null && startBagCheck.GetPersistentEventCount() > 0)
+                if (bag != null)
                 {
-                    startBagCheck.Invoke();
-                    // 기존 UnityEvent가 콜백을 못 부르는 연결이면 컨트롤러 종료 상태를 본다.
-                    if (bag != null)
-                        while (!bagCheckFinished && bag != null && bag.IsRunning) yield return null;
-                    else if (!bagCheckFinished)
-                        Debug.LogWarning("[Meeting] 소지품 검사 완료 콜백을 확인할 수 없습니다.");
-                }
-                else if (bag != null && bag.isActiveAndEnabled)
-                {
-                    while (bag != null && bag.IsRunning) yield return null;
-                    if (bag != null)
+                    while (bag != null && bag.isActiveAndEnabled && bag.IsRunning) yield return null;
+                    if (bag != null && bag.isActiveAndEnabled)
                     {
-                        bag.Run(() => bagCheckFinished = true);
-                        while (!bagCheckFinished && bag != null && bag.IsRunning) yield return null;
+                        bag.Run(CompleteBagCheck);
+                        // 미니게임/결과 대사가 모두 종료된 후에만 취업 성공 발표로 진행.
+                        while (bag != null && bag.isActiveAndEnabled && bag.IsRunning) yield return null;
+                        if (!bagCheckFinished)
+                            Debug.LogWarning("[Meeting] 소지품 검사 종료 콜백이 누락되었습니다.");
                     }
+                }
+                else if (startBagCheck != null && startBagCheck.GetPersistentEventCount() > 0)
+                {
+                    // 과거 수동 연결은 참조를 불러오지 못했을 때만 호환 경로로 사용.
+                    startBagCheck.Invoke();
+                    var manual = BagCheckController.I;
+                    while (!bagCheckFinished && manual != null && manual.IsRunning) yield return null;
                 }
                 else
                 {
-                    Debug.LogWarning("[Meeting] 소지품 검사가 연결되지 않았습니다.");
+                    Debug.LogError("[Meeting] 소지품 검사 시작 실패. 회의가 멈추지 않도록 다음 단계로 진행합니다.");
                 }
             }
 

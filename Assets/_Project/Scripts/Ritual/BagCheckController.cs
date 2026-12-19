@@ -57,6 +57,8 @@ public class BagCheckController : MonoBehaviour
     readonly Dictionary<string, Sprite> iconById = new Dictionary<string, Sprite>();
     Vector2 progressFull, timerFull;
     Vector2 chiefBasePos;
+    private bool ownsMinigameLock;
+    private bool previousInputLock;
 
     private void Awake()
     {
@@ -75,6 +77,7 @@ public class BagCheckController : MonoBehaviour
 
     private void OnDestroy()
     {
+        ReleaseMinigameLock();
         if (I == this) I = null;
     }
 
@@ -97,6 +100,12 @@ public class BagCheckController : MonoBehaviour
     public void Run(Action onDone)
     {
         if (IsRunning) return;
+        if (GameState.I == null || !isActiveAndEnabled)
+        {
+            Debug.LogWarning("[BagCheck] 소지품 검사를 시작할 수 없습니다.");
+            onDone?.Invoke();
+            return;
+        }
         StartCoroutine(RunRoutine(onDone));
     }
 
@@ -123,7 +132,18 @@ public class BagCheckController : MonoBehaviour
         }
 
         yield return Say("bagcheck_intro");
-        yield return Minigame();
+
+        // 검사 중에는 다른 상호작용/이동/인벤토리 선택을 막되 Space 검사 입력은 직접 읽는다.
+        AcquireMinigameLock();
+        try
+        {
+            yield return Minigame();
+        }
+        finally
+        {
+            if (panel != null) panel.SetActive(false);
+            ReleaseMinigameLock();
+        }
 
         // 끝: 가방에 남은 것도 압수
         bool lost = lostAny;
@@ -322,6 +342,30 @@ public class BagCheckController : MonoBehaviour
 
     // ── 공통 ───────────────────────────────────────────────
 
+    private void AcquireMinigameLock()
+    {
+        var gs = GameState.I;
+        if (gs == null || ownsMinigameLock) return;
+        previousInputLock = gs.InputLocked;
+        gs.InputLocked = true;
+        ownsMinigameLock = true;
+    }
+
+    private void ReleaseMinigameLock()
+    {
+        if (!ownsMinigameLock) return;
+        ownsMinigameLock = false;
+        if (GameState.I != null) GameState.I.InputLocked = previousInputLock;
+    }
+
+    private void OnDisable()
+    {
+        StopAllCoroutines();
+        IsRunning = false;
+        ReleaseMinigameLock();
+        if (panel != null) panel.SetActive(false);
+    }
+
     private void Finish(Action onDone)
     {
         IsRunning = false;
@@ -332,9 +376,10 @@ public class BagCheckController : MonoBehaviour
     {
         var ds = DialogueSystem.I;
         if (ds == null) yield break;
-        while (ds.IsPlaying) yield return null;
+        while (ds != null && GameState.I != null && (ds.IsPlaying || GameState.I.InputLocked)) yield return null;
+        if (ds == null || GameState.I == null) yield break;
         bool done = false;
         if (!ds.TryPlay(key, () => done = true)) yield break;
-        while (!done) yield return null;
+        while (!done && ds != null && ds.IsPlaying) yield return null;
     }
 }
