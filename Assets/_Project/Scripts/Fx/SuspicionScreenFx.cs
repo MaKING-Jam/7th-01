@@ -44,6 +44,18 @@ public class SuspicionScreenFx : MonoBehaviour
         return true;
     }
 
+    static SuspicionScreenFx inst;
+    float pulseLeft;     // 대사 fx vignette로 잠깐 켠 비네트 남은 시간
+
+    /// <summary>
+    /// 대사 fx vignette: 의심과 상관없이 붉은 비네트를 잠깐 켬 (DialogueFxBridge가 호출).
+    /// 같은 Volume을 쓰니 의심 80+ 비네트와 겹쳐도 더 센 쪽 하나만 보임.
+    /// </summary>
+    public static void PulseVignette(float seconds = 1.5f)
+    {
+        if (inst != null) inst.pulseLeft = Mathf.Max(inst.pulseLeft, seconds);
+    }
+
     ColorAdjustments color;
     Vignette vignette;
     float uneasyWeight;  // 0~1
@@ -60,6 +72,8 @@ public class SuspicionScreenFx : MonoBehaviour
 
     void Awake()
     {
+        inst = this;
+
         // 프로필 에셋을 따로 만들지 않고 코드에서 생성 → 머지할 파일이 스크립트 하나로 끝남
         var profile = ScriptableObject.CreateInstance<VolumeProfile>();
         color = profile.Add<ColorAdjustments>(true);
@@ -93,7 +107,10 @@ public class SuspicionScreenFx : MonoBehaviour
         color.saturation.value = sat;
         color.colorFilter.value = Color.Lerp(Color.white, uneasyTint, uneasyWeight);
 
-        vignette.intensity.value = vignetteIntensity * dangerWeight;
+        // 대사 비네트는 켤 땐 바로, 끌 땐 0.5초에 걸쳐
+        pulseLeft = Mathf.Max(0f, pulseLeft - Time.unscaledDeltaTime);
+        float pulse = Mathf.Clamp01(pulseLeft / 0.5f);
+        vignette.intensity.value = vignetteIntensity * Mathf.Max(dangerWeight, pulse);
     }
 
     /// <summary>

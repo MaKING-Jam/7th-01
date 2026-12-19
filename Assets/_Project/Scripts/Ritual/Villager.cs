@@ -244,6 +244,8 @@ public class Villager : MonoBehaviour
 
     private void FixedUpdate()
     {
+        if (leaving) return;   // 퇴장 중엔 LeaveRoutine이 직접 움직임
+
         if (!CanWander())
         {
             if (IsWalking) StopWalking();
@@ -375,6 +377,56 @@ public class Villager : MonoBehaviour
     {
         clapPose = false;
         StartCoroutine(ClapMotion());
+    }
+
+    /// <summary>
+    /// 퇴장: delay초 뒤 exit 쪽으로 걸어가서 사라짐 (SetActive false).
+    /// 마지막 박수에서 이장님이 무너진 뒤 FinalClapController가 호출. 가로 먼저, 그다음 세로로 걸음 (도트 게임답게 대각선 없이).
+    /// </summary>
+    public void WalkOut(Vector3 exit, float delay)
+    {
+        if (leaving) return;
+        leaving = true;
+        busy = true;
+        clapPose = false;
+        WanderEnabled = false;
+        Run(LeaveRoutine(exit, delay));
+    }
+
+    /// <summary>퇴장이 끝나 사라졌는지.</summary>
+    public bool HasLeft { get; private set; }
+
+    private bool leaving;
+
+    private IEnumerator LeaveRoutine(Vector3 exit, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+
+        // 꺾이는 지점: 출구와 같은 높이까지 가로로 먼저
+        Vector2 corner = new Vector2(exit.x, rb.position.y);
+        yield return WalkTo(corner);
+        yield return WalkTo(exit);
+
+        IsWalking = false;
+        HasLeft = true;
+        gameObject.SetActive(false);
+    }
+
+    private IEnumerator WalkTo(Vector2 target)
+    {
+        while (true)
+        {
+            Vector2 pos = rb.position;
+            Vector2 to = target - pos;
+            float step = moveSpeed * 1.5f * Time.deltaTime;   // 나갈 땐 평소보다 조금 빠르게
+            if (to.magnitude <= step) { rb.MovePosition(target); yield break; }
+
+            Dir d = SnapToDir(to);
+            if (d != Facing || !IsWalking) { Facing = d; Show(); }
+            IsWalking = true;   // Update가 걷기 프레임을 돌림
+            rb.MovePosition(pos + to.normalized * step);
+            yield return null;
+        }
     }
 
     /// <summary>해당 위치의 반대쪽으로 고개를 돌림. 마지막 박수에서 게이지가 깨질 때 이장님에게서 등 돌리기.</summary>
