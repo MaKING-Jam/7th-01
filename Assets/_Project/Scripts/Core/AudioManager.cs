@@ -127,6 +127,8 @@ public class AudioManager : MonoBehaviour
         // (int) 캐스트: StageOf 가 int 를 주든 enum 을 주든 그대로 컴파일되게
         int stage = (int)SuspicionHUD.StageOf(s);
 
+        if (!SuspicionScreenFx.IsSuspicionScene()) stage = 0; // 타이틀·엔딩에선 드론·심장 박동 빼기
+
         // 오를 때도 내릴 때도 같은 속도(fadeTime초에 0↔1).
         // unscaled: 일시정지(timeScale 0) 중에도 연출이 멈춰 버리지 않게
         float step = Time.unscaledDeltaTime / fadeTime;
