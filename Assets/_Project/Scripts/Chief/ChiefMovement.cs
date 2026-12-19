@@ -12,6 +12,8 @@ public sealed class ChiefMovement : MonoBehaviour
     private enum Phase { Home, GoingOut, Plaza, Returning }
     private const string PrefabPath = "Chief/Chief";
     private const float ArrivalEpsilon = 0.001f;
+    private const int HouseTalkGroups = 3;
+    private const float HouseTalkPenaltySeconds = 15f;
 
     [Header("맵 루트 기준 월드 단위 오프셋 (맵 이동과 함께 보정)")]
     [SerializeField] private Vector2 homeOffset = new Vector2(0f, 2f);
@@ -63,6 +65,12 @@ public sealed class ChiefMovement : MonoBehaviour
     private bool clapping;
     private float walkTime;
     private float clapTime;
+
+    // 한 번의 동시 재실(플레이어가 집 안 + 이장님이 실제로 집에 있음)마다
+    // 기존 chief_talk의 세 그룹을 순서대로 재생하고 각 그룹 종료 시 시간을 차감.
+    private int houseTalkCompleted;
+    private bool houseTalkPlaying;
+    private int houseEncounterVersion;
 
     // 씬 파일을 수정하지 않고 Village가 로드될 때 프리팹을 생성한다.
     // 이미 올바르게 설정된 수동 배치가 있으면 중복 생성하지 않는다.
@@ -149,6 +157,7 @@ public sealed class ChiefMovement : MonoBehaviour
         GameEvents.RitualEnded -= OnRitualEnded;
         GameEvents.DayEnded -= OnDayEnded;
         RitualManager.Clapped -= OnClapped;
+        ResetHouseEncounter();
         walking = false;
         clapping = false;
         if (spriteRenderer != null) spriteRenderer.enabled = false;
@@ -169,6 +178,7 @@ public sealed class ChiefMovement : MonoBehaviour
         if (observedDay != gs.Day)
         {
             observedDay = gs.Day;
+            ResetHouseEncounter();
             SetHome();
         }
 
@@ -185,6 +195,84 @@ public sealed class ChiefMovement : MonoBehaviour
 
         if (phase == Phase.GoingOut || phase == Phase.Returning)
             MoveToWaypoint();
+    }
+
+    private void Update()
+    {
+        if (!ready) return;
+
+        GameState gs = GameState.I;
+        if (gs == null || gs.Day <= 0 || gs.TimeLeft <= 0f || observedDay != gs.Day)
+            return;
+
+        // 입장 트리거만 감시하면 플레이어가 먼저 들어와 탐색 중일 때
+        // 이장님이 돌아오는 경우를 놓친다. 실제 재실 상태를 두 방향 모두 확인한다.
+        // ChiefAway가 60초에 false가 되어도, 이동을 끝낸 Phase.Home일 때만 시작한다.
+        if (!BothInChiefHouse())
+        {
+            if (houseTalkCompleted != 0 || houseTalkPlaying)
+                ResetHouseEncounter();
+            return;
+        }
+
+        var dialogue = DialogueSystem.I;
+        if (dialogue == null) return;
+
+        // 씬/대화 UI가 강제 중단되면 완료 처리나 페널티 없이 같은 그룹을 재시도한다.
+        if (houseTalkPlaying && !dialogue.IsPlaying && !gs.InDialogue)
+            houseTalkPlaying = false;
+
+        TryStartHouseTalk(gs, dialogue);
+    }
+
+    private bool BothInChiefHouse()
+    {
+        if (phase != Phase.Home || MapTransitionManager.I == null) return false;
+
+        // 대청은 물론 부재 중 탐색하던 서재·뒷방·보관실에서도 복귀를 감지한다.
+        GameObject area = MapTransitionManager.I.CurrentArea;
+        if (area == null) return false;
+        return area == homeArea || area.name == "ChiefStudy" ||
+            area.name == "ChiefBackRoom" || area.name == "ChiefPhoneRoom";
+    }
+
+    private void TryStartHouseTalk(GameState gs, DialogueSystem dialogue)
+    {
+        if (!ready || !isActiveAndEnabled || gs == null || dialogue == null ||
+            gs.Day != observedDay || gs.TimeLeft <= 0f || !BothInChiefHouse() ||
+            houseTalkPlaying || houseTalkCompleted >= HouseTalkGroups ||
+            ritualActive || (RitualManager.I != null && RitualManager.I.IsActive) ||
+            gs.InDialogue || gs.InputLocked || dialogue.IsPlaying)
+            return;
+
+        int group = houseTalkCompleted;
+        int version = houseEncounterVersion;
+        houseTalkPlaying = true;
+        bool started = dialogue.TryPlayIndexed("chief_talk", group, () =>
+        {
+            // 완료 콜백만 카운트하고 15초 차감. 재시작/씬 전환의 오래된 콜백은 무시.
+            if (this == null || version != houseEncounterVersion ||
+                GameState.I != gs || gs.Day != observedDay || !houseTalkPlaying)
+                return;
+
+            houseTalkPlaying = false;
+            houseTalkCompleted++;
+            gs.ConsumeTime(HouseTalkPenaltySeconds);
+            Debug.Log($"[Chief] 집 안 대화 {houseTalkCompleted}/{HouseTalkGroups} 완료 (-15초)");
+
+            // 빈 프레임 없이 바로 다음 묶음을 시작하여 3회가 끝날 때까지
+            // 플레이어가 이동·조사할 틈이 없게 한다. 하루가 끝나면 정상 종료한다.
+            TryStartHouseTalk(gs, dialogue);
+        });
+
+        if (!started) houseTalkPlaying = false;
+    }
+
+    private void ResetHouseEncounter()
+    {
+        houseEncounterVersion++;
+        houseTalkCompleted = 0;
+        houseTalkPlaying = false;
     }
 
     private void ApplySchedule(bool away)
@@ -449,6 +537,7 @@ public sealed class ChiefMovement : MonoBehaviour
     private void OnDayEnded(int day)
     {
         if (!ready) return;
+        ResetHouseEncounter();
         ritualActive = false;
         clapping = false;
         SetHome();
