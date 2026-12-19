@@ -66,7 +66,7 @@ public class RitualManager : MonoBehaviour
     {
         // 씬 안에서 자동으로 찾음 → 인스펙터 연결 필요 없음 (A의 씬을 건드리지 않게)
         player = FindObjectOfType<PlayerController>();
-        markers = FindObjectsOfType<LandmarkMarker>();
+        markers = FindObjectsOfType<LandmarkMarker>(true);
 
         if (player == null) Debug.LogWarning("[Ritual] PlayerController를 못 찾음");
         if (markers.Length == 0) Debug.LogWarning("[Ritual] LandmarkMarker가 씬에 없음");
@@ -76,30 +76,59 @@ public class RitualManager : MonoBehaviour
 
     private void Update()
     {
-        // 디버그: Shift+1 → 의식 즉시 발생
-        bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-        if (shift && Input.GetKeyDown(KeyCode.Alpha1)) TriggerRitual();
-
-        if (IsActive) return;   // 의식 중 판정은 코루틴에서
+        if (IsActive || GameState.I == null)
+        {
+            return;
+        }
 
         bool locked = GameState.I.InputLocked;
 
-        // 의식이 아닐 때 박수
-        if (penalizeOffbeat && !locked && Input.GetKeyDown(KeyCode.Space))
+        bool indoors = MapTransitionManager.I != null &&
+                       MapTransitionManager.I.IsIndoors;
+
+        // 디버그: 건물 외부에서만 의식 발생
+        bool shift = Input.GetKey(KeyCode.LeftShift) ||
+                     Input.GetKey(KeyCode.RightShift);
+
+        if (!indoors && !locked &&
+            shift && Input.GetKeyDown(KeyCode.Alpha1))
         {
-            if(player != null)
+            TriggerRitual();
+
+            if (IsActive)
             {
-                player.GetComponent<PlayerAnimation>()?.PlayClap();
+                return;
             }
+        }
+
+        // 실내외 관계없이 의식 밖 박수 시 의심 증가
+        if (penalizeOffbeat &&
+            !locked &&
+            Input.GetKeyDown(KeyCode.Space))
+        {
+            if (player != null)
+            {
+                player.GetComponent<PlayerAnimation>()
+                    ?.PlayClap();
+            }
+
             GameState.I.AddSuspicion(offbeatDelta);
+
             Debug.Log($"[Ritual] 의식 밖 박수 +{offbeatDelta}");
         }
 
-        // 컷신 중에는 타이머 멈춤. 대화 중(InDialogue)에는 계속 흐름 (대화 중에도 의식은 들어옴)
-        if (!autoSchedule || locked) return;
+        // 건물 내부에서는 자동 의식 타이머만 정지
+        if (indoors || !autoSchedule || locked)
+        {
+            return;
+        }
 
         timer -= Time.deltaTime;
-        if (timer <= 0f) TriggerRitual();
+
+        if (timer <= 0f)
+        {
+            TriggerRitual();
+        }
     }
 
     /// <summary>
@@ -109,16 +138,15 @@ public class RitualManager : MonoBehaviour
     /// </summary>
     public void TriggerRitual(Landmark? forced = null, System.Action<bool> onEnded = null)
     {
-        LandmarkMarker target = (IsActive || player == null || markers.Length == 0) ? null : PickMarker(forced);
-        if (target == null)
+        if(MapTransitionManager.I != null && MapTransitionManager.I.IsIndoors)
         {
-            if (onEnded != null)
-            {
-                Debug.LogWarning("[Ritual] 의식을 시작 못 함 (진행 중 / 플레이어·마커 없음) → 성공으로 넘김");
-                onEnded(true);
-            }
             return;
         }
+
+        if (IsActive || player == null || markers.Length == 0) return;
+
+        LandmarkMarker target = PickMarker(forced);
+        if (target == null) return;
 
         endedCallback = onEnded;
         StartCoroutine(RitualRoutine(target));
