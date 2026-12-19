@@ -69,7 +69,30 @@ public class DialogueSystem : MonoBehaviour
     private bool UsesEndingCutsceneLayout => gameObject.scene.name == "Ending";
     private const string IdleHint = "목표: 마을을 둘러보고 단서를 찾기\n방향키 이동    Z 대화·조사    Space 박수\nE 인벤토리 선택 모드    방향키 아이템 선택";
     private string tutorialHint;
-    private string CurrentIdleHint => string.IsNullOrEmpty(tutorialHint) ? IdleHint : tutorialHint;
+    // 실제 대화/토론은 우선하고, 인벤토리 선택 중인 마을 탐색 HUD만 설명으로 교체한다.
+    private string CurrentInventoryDescription
+    {
+        get
+        {
+            var state = GameState.I;
+            var inventory = ClueInventoryUI.I;
+            if (state == null || state.InputLocked || state.InDialogue || ritualActive ||
+                inventory == null || !inventory.isActiveAndEnabled)
+                return null;
+
+            return inventory.SelectedClue?.desc;
+        }
+    }
+
+    private string CurrentIdleHint
+    {
+        get
+        {
+            string description = CurrentInventoryDescription;
+            if (!string.IsNullOrEmpty(description)) return description;
+            return string.IsNullOrEmpty(tutorialHint) ? IdleHint : tutorialHint;
+        }
+    }
 
     // 연습 중에는 기존 대사창 자리의 기본 안내를 교체한다. 실제 대사를 덮어쓰지 않는다.
     public void SetTutorialHint(string hint)
@@ -649,11 +672,22 @@ public class DialogueSystem : MonoBehaviour
         // 대사창 안의 여유 공간까지 사용하되 대화가 시작되면 원래 크기로 복원된다.
         bodyText.rectTransform.sizeDelta = new Vector2(baseBodySize.x, Mathf.Max(baseBodySize.y, 45f));
         bodyText.overflowMode = TextOverflowModes.Overflow;
-        bodyText.text = CurrentIdleHint;
+        string description = CurrentInventoryDescription;
+        bool showingDescription = !string.IsNullOrEmpty(description);
+        bodyText.text = showingDescription ? description : CurrentIdleHint;
         bodyText.fontSize = Mathf.Min(baseFontSize, 9f);
-        bodyText.color = GameTextPalette.BlueGray;
+        bodyText.color = showingDescription ? GameTextPalette.White : GameTextPalette.BlueGray;
         bodyText.pageToDisplay = 1;
         bodyText.maxVisibleCharacters = int.MaxValue;
+
+        // 긴 설명도 잘리지 않게 기존 대사창 크기에 맞춘다.
+        if (showingDescription)
+        {
+            Rect area = bodyText.rectTransform.rect;
+            while (bodyText.fontSize > 6f &&
+                   bodyText.GetPreferredValues(description, area.width, 0f).y > area.height)
+                bodyText.fontSize -= 0.5f;
+        }
         bodyText.ForceMeshUpdate();
         if (nextIndicator != null) nextIndicator.SetActive(false);
     }

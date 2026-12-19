@@ -24,6 +24,12 @@ public class ClueInventoryUI : MonoBehaviour
 
     public bool IsSelecting { get; private set; }
 
+    // 선택된 슬롯의 단서 정보만 공개. 이름 표시 위치와 슬롯 배치는 그대로 둔다.
+    public ClueInfo SelectedClue =>
+        IsSelecting && displayedClues != null &&
+        selectedIndex >= 0 && selectedIndex < displayedClues.Length
+            ? displayedClues[selectedIndex] : null;
+
     private const int Columns = 2;
 
     private int selectedIndex;
@@ -220,9 +226,7 @@ public class ClueInventoryUI : MonoBehaviour
                 : normalSlotSprite;
         }
 
-        ClueInfo clue = IsSelecting
-            ? displayedClues[selectedIndex]
-            : null;
+        ClueInfo clue = SelectedClue;
 
         itemNameText.text = clue != null
             ? clue.name
