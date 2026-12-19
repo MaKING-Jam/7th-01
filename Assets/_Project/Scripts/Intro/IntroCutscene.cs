@@ -260,7 +260,7 @@ public sealed class IntroCutscene : MonoBehaviour
 
         speaker = MakeText("Speaker", dialogue, new Vector2(-4, 23), new Vector2(282, 15),
             11, TextAlignmentOptions.MidlineLeft);
-        speaker.color = new Color32(201, 160, 106, 255);
+        speaker.color = GameTextPalette.BlueGray; // 이름표 없는 컷신의 화자명
         body = MakeText("Body", dialogue, new Vector2(-4, -3), new Vector2(282, 36),
             11, TextAlignmentOptions.TopLeft);
         body.overflowMode = TextOverflowModes.Page;
@@ -306,7 +306,7 @@ public sealed class IntroCutscene : MonoBehaviour
         var txt = Rect(name, parent, pos, size).gameObject.AddComponent<TextMeshProUGUI>();
         txt.font = font;
         txt.fontSize = fontSize;
-        txt.color = new Color32(242, 236, 223, 255);
+        txt.color = GameTextPalette.White;
         txt.alignment = alignment;
         txt.richText = false;
         txt.raycastTarget = false;
@@ -403,8 +403,8 @@ public sealed class IntroCutscene : MonoBehaviour
         if (line == null) yield break;
         speaker.text = line.speaker ?? "";
         speaker.gameObject.SetActive(!string.IsNullOrEmpty(speaker.text));
-        body.color = line.type == "system"
-            ? new Color32(201, 160, 106, 255) : new Color32(242, 236, 223, 255);
+        body.color = GameTextPalette.DialogueColor(HasFx(line, "red"),
+            HasFx(line, "small") && !HasFx(line, "big"), line.type == "system");
         Canvas.ForceUpdateCanvases();
         var pages = new List<string>();
         DialoguePagination.Build(body, line.text, pages);
