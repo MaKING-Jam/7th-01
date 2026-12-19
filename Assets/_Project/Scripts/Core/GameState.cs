@@ -98,6 +98,7 @@ public class GameState : MonoBehaviour
         Day = day;
         TimeLeft = exploreSeconds;
         ChiefAway = false;
+        RitualMissedToday = false;
         GameEvents.RaiseDayStarted(day);
     }
 
@@ -123,6 +124,14 @@ public class GameState : MonoBehaviour
         Day = 0; 
         TimeLeft = 0f; 
         ChiefAway = false;
+        RitualMissedToday = false;
         GameEvents.RaiseSuspicionChanged(Suspicion);
     }
+
+    // ── v4: 오늘의 울림 리뷰 ───────────────────────────────
+    /// <summary>v4: 오늘 의식을 한 번이라도 놓쳤는지. 마무리 회의 울림 리뷰(good/bad) 판정용. A가 읽음.</summary>
+    public bool RitualMissedToday { get; private set; }
+
+    /// <summary>v4: 의식 실패 시 RitualManager가 호출. 튜토리얼 의식은 호출하지 않음.</summary>
+    public void MarkRitualMissed() => RitualMissedToday = true;
 }
