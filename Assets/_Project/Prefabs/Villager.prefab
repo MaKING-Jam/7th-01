@@ -116,5 +116,5 @@ MonoBehaviour:
   rightClap: []
   turnDelay: {x: 0, y: 0.15}
   stareDelay: {x: 0.2, y: 0.9}
-  stareHold: 1.5
+  stareHold: 2
   clapFrameTime: 0.12
