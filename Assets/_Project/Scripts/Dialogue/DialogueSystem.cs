@@ -81,7 +81,18 @@ public class DialogueSystem : MonoBehaviour
         // 기존 Village 씬의 UI를 재사용. 에셋 참조는 Resources의 설정 에셋에서 가져온다.
         var art = Resources.Load<DialogueHudArt>("DialogueHudArt");
         if (art != null) idlePortrait = art.IdlePortrait;
-        else Debug.LogWarning("[Dialogue] DialogueHudArt 설정을 찾지 못했습니다.");
+        // 원본 에셋 참조가 로컬 임포트에서 끊겨도 직접 Resources로 로드할 수 있게 보완.
+        if (idlePortrait == null) idlePortrait = Resources.Load<Sprite>("UI_PortraitIdle");
+        if (idlePortrait == null)
+        {
+            var tex = Resources.Load<Texture2D>("UI_PortraitIdle");
+            if (tex != null)
+                idlePortrait = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
+                    new Vector2(0.5f, 0.5f), 16f);
+        }
+        if (idlePortrait == null)
+            Debug.LogWarning("[DialogueHUD v2] UI_PortraitIdle sprite missing.");
+        else Debug.Log("[DialogueHUD v2] Idle icon loaded: " + idlePortrait.name);
 
         portraitBaseScale = portrait.rectTransform.localScale;
         portraitBaseScale.x = Mathf.Abs(portraitBaseScale.x);
@@ -216,7 +227,16 @@ public class DialogueSystem : MonoBehaviour
 
         if (!IsPlaying)
         {
-            UpdateIdleLocation();
+            // 다른 초기화/컷신에서 기본 UI를 껐더라도 탐색 상태에 들어오면 복원.
+            // 대화 상태에는 절대 기본 화면을 덮어쓰지 않는다.
+            if (dialogueRoot != null && bodyText != null &&
+                (!dialogueRoot.activeSelf || !bodyText.gameObject.activeSelf ||
+                 (dialogueBox != null && !dialogueBox.gameObject.activeSelf) ||
+                 !bodyText.enabled || bodyText.text != IdleHint ||
+                 (idlePortrait != null && (!portrait.gameObject.activeSelf ||
+                     !portrait.enabled || portrait.sprite != idlePortrait))))
+                ShowIdleHud();
+            else UpdateIdleLocation();
             return;
         }
 
@@ -364,17 +384,24 @@ public class DialogueSystem : MonoBehaviour
         string id = ResolvePortraitId(line);
         Sprite sprite = GetPortrait(id);
 
-        bool flip = id == "player" ||
-            (id != null && GameState.I != null && GameState.I.Awakened.Contains(id));
+        // 실제 Portrait_player.png는 이미 왼쪽을 향한다.
+        // 다시 반전하면 오른쪽을 보게 되므로 주인공은 원본을 유지한다.
+        // 오른쪽을 바라보는 신도 이미지는 깨어났을 때만 반전한다.
+        bool flip = id != null && id != "player" &&
+            GameState.I != null && GameState.I.Awakened.Contains(id);
 
-        portrait.sprite = sprite;
+        // 지문처럼 화자 초상화가 없는 줄도 빈칸이 아니라 문양으로 유지.
+        Sprite display = sprite != null ? sprite : idlePortrait;
+        portrait.sprite = display;
+        portrait.enabled = true;
+        portrait.color = Color.white;
         portrait.preserveAspect = true;
-        portrait.gameObject.SetActive(sprite != null);
+        portrait.gameObject.SetActive(display != null);
 
-        // 같은 칸의 중앙을 기준으로 반전. 이어지는 신도 대사에는 원래 방향 복원.
         Vector3 scale = portraitBaseScale;
-        scale.x *= flip ? -1f : 1f;
+        scale.x *= flip && sprite != null ? -1f : 1f;
         portrait.rectTransform.localScale = scale;
+        portrait.SetAllDirty();
     }
 
     private void OnVillagerAwakened(string id)
@@ -427,13 +454,19 @@ public class DialogueSystem : MonoBehaviour
     {
         if (dialogueRoot == null || portrait == null || bodyText == null || nameText == null) return;
         dialogueRoot.SetActive(true);
+        if (dialogueBox != null) dialogueBox.gameObject.SetActive(true);
+        bodyText.gameObject.SetActive(true);
+        bodyText.enabled = true;
         hudFadeProgress = 1f;
         SetHudContentAlpha(1f);
 
         portrait.rectTransform.localScale = portraitBaseScale;
         portrait.sprite = idlePortrait;
+        portrait.enabled = true;
+        portrait.color = Color.white;
         portrait.preserveAspect = true;
         portrait.gameObject.SetActive(idlePortrait != null);
+        portrait.SetAllDirty();
 
         nameText.gameObject.SetActive(false);
         if (nameTag != null) nameTag.SetActive(false);
@@ -449,6 +482,7 @@ public class DialogueSystem : MonoBehaviour
         bodyText.color = new Color32(138, 149, 166, 255);
         bodyText.pageToDisplay = 1;
         bodyText.maxVisibleCharacters = int.MaxValue;
+        bodyText.ForceMeshUpdate();
         if (nextIndicator != null) nextIndicator.SetActive(false);
     }
 
