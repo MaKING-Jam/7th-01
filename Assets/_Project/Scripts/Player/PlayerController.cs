@@ -57,14 +57,14 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        if(!ritualActive && (MovementLocked || (GameState.I != null && GameState.I.InDialogue)))
+        if (!ritualActive && (MovementLocked || (GameState.I != null && GameState.I.InDialogue) || (ClueInventoryUI.I != null && ClueInventoryUI.I.IsSelecting)))
         {
             wasHeld = false;
 
             return;
         }
 
-        if(!TryGetDirection(out Dir direction))
+        if (!TryGetDirection(out Dir direction))
         {
             wasHeld = false;
 

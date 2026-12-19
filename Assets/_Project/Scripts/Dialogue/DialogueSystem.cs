@@ -105,7 +105,22 @@ public class DialogueSystem : MonoBehaviour
 
     public bool TryPlay(string key, Action completed = null)
     {
-        return PlayLines(DialogueData.getLines(key), completed);
+        DialogueLine[] lines = DialogueData.getLines(key);
+
+        if (lines == null)
+        {
+            return false;
+        }
+
+        if (key.StartsWith("clue_", StringComparison.Ordinal))
+        {
+            foreach (DialogueLine line in lines)
+            {
+                line.portrait = "player";
+            }
+        }
+
+        return PlayLines(lines, completed);
     }
 
     public bool TryPlayIndexed(string key, int index, Action completed = null)
