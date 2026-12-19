@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -50,6 +51,7 @@ public class DialogueSystem : MonoBehaviour
     private int pageIndex;
     private int pageCount;
     private int pageEnd;
+    private readonly List<string> linePages = new List<string>();
 
     private Action onComplete;
     private Sprite idlePortrait;
@@ -280,7 +282,7 @@ public class DialogueSystem : MonoBehaviour
             return;
         }
 
-        // 키를 누르지 않아도 타이핑이 진행되도록 (오프닝 opt-in에만 해당).
+        // 키를 누르지 않아도 실제 타이핑이 진행되도록 (오프닝 및 slow 연출).
         if(visibleChars < pageEnd)
         {
             int previousVisible = Mathf.FloorToInt(visibleChars);
@@ -312,14 +314,9 @@ public class DialogueSystem : MonoBehaviour
 
         ApplyTextEffects(line);
 
-        bodyText.text = line.text;
-        bodyText.pageToDisplay = 1;
-        bodyText.maxVisibleCharacters = int.MaxValue;
-
         Canvas.ForceUpdateCanvases();
-        bodyText.ForceMeshUpdate();
-
-        pageCount = Mathf.Max(1, bodyText.textInfo.pageCount);
+        DialoguePagination.Build(bodyText, line.text, linePages);
+        pageCount = linePages.Count;
 
         ShowPage(1);
 
@@ -334,24 +331,17 @@ public class DialogueSystem : MonoBehaviour
 
     private void ShowPage(int page)
     {
-        pageIndex = page;
-        bodyText.pageToDisplay = page;
+        pageIndex = Mathf.Clamp(page, 1, linePages.Count);
 
-        int first = 0;
-        int count = bodyText.textInfo.characterCount;
+        // 매 페이지를 별도의 문자열로 표시하고 타이핑 카운터도 0부터 시작한다.
+        // 화자와 FX는 원래 대사 하나를 유지 (페이지를 넘겨도 효과음을 다시 실행하지 않음).
+        bodyText.text = linePages[pageIndex - 1];
+        bodyText.pageToDisplay = 1;
+        bodyText.maxVisibleCharacters = int.MaxValue;
+        bodyText.ForceMeshUpdate();
 
-        pageEnd = 0;
-
-        if(count > 0 && bodyText.textInfo.pageCount >= page)
-        {
-            TMP_PageInfo info = bodyText.textInfo.pageInfo[page - 1];
-
-            first = Mathf.Clamp(info.firstCharacterIndex, 0, count);
-
-            pageEnd = Mathf.Clamp(info.lastCharacterIndex + 1, first, count);
-        }
-
-        visibleChars = instantTyping ? pageEnd : first;
+        pageEnd = bodyText.textInfo.characterCount;
+        visibleChars = instantTyping ? pageEnd : 0f;
         nextTypingSound = Time.unscaledTime;
 
         bodyText.maxVisibleCharacters = Mathf.FloorToInt(visibleChars);
@@ -532,16 +522,20 @@ public class DialogueSystem : MonoBehaviour
 
     private void ApplyTextEffects(DialogueLine line)
     {
-        // 기본 출력 설정 초기화
-        currentSpeed = useOpeningTyping && line.fx != null && line.fx.Contains("slow")
-            ? typingSpeed * 0.5f : typingSpeed;
-        instantTyping = !useOpeningTyping || (line.fx != null && line.fx.Contains("big"));
-        playTypingSound = useOpeningTyping && !instantTyping && line.type != "narration";
-        bodyText.fontSize = baseFontSize;
+        bool big = line.fx != null && line.fx.Contains("big");
+        bool slow = line.fx != null && line.fx.Contains("slow");
+        bool small = line.fx != null && line.fx.Contains("small");
 
-        bodyText.color = line.type == "system" ? new Color32(201, 160, 106, 255) : new Color32(242, 236, 223, 255);
+        currentSpeed = slow ? typingSpeed * 0.5f : typingSpeed;
+        // big 단독이면 원래 사양대로 바로 표시한다.
+        // big + slow가 함께 지정되면 큰 글자를 천천히 타이핑하는 연출이 우선.
+        instantTyping = !slow && (!useOpeningTyping || big);
+        playTypingSound = !instantTyping && line.type != "narration";
 
-        // 추후 대사별 FX 연출 추가
+        // 매 줄 원래 글자 크기부터 다시 계산 (강조가 다음 대사에 남지 않음).
+        bodyText.fontSize = baseFontSize * (big ? 1.5f : small ? 0.8f : 1f);
+        bodyText.color = small && !big ? new Color32(89, 102, 121, 255)
+            : line.type == "system" ? new Color32(201, 160, 106, 255) : new Color32(242, 236, 223, 255);
     }
 
     private void EndDialogue(bool notify)
@@ -549,6 +543,7 @@ public class DialogueSystem : MonoBehaviour
         IsPlaying = false;
         useOpeningTyping = false;
         playTypingSound = false;
+        linePages.Clear();
 
         // 대화 종료 후 프레임을 끄지 않고 기본 HUD로 복귀.
         // 컴포넌트가 비활성화/파괴되는 경우에만 기존처럼 숨긴다.

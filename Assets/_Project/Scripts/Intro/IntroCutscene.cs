@@ -2,6 +2,7 @@
 // 타이틀 담당자는 필요하면 IntroCutscene.TryPlay(기존 씬 전환 콜백)으로 먼저 재생 가능.
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -402,13 +403,11 @@ public sealed class IntroCutscene : MonoBehaviour
         if (line == null) yield break;
         speaker.text = line.speaker ?? "";
         speaker.gameObject.SetActive(!string.IsNullOrEmpty(speaker.text));
-        body.text = line.text ?? "";
         body.color = line.type == "system"
             ? new Color32(201, 160, 106, 255) : new Color32(242, 236, 223, 255);
-        body.pageToDisplay = 1;
-        body.maxVisibleCharacters = int.MaxValue;
         Canvas.ForceUpdateCanvases();
-        body.ForceMeshUpdate();
+        var pages = new List<string>();
+        DialoguePagination.Build(body, line.text, pages);
 
         // dialogue.json의 각 연출 대사 시작에서 한 번만 재생 (페이지/스킵과 무관).
         if (cut == 0 && index == 2)
@@ -424,23 +423,19 @@ public sealed class IntroCutscene : MonoBehaviour
         bool slow = HasFx(line, "slow");
         if (HasFx(line, "shake")) shake = 1f;
         if (HasFx(line, "vignette") || HasFx(line, "fadeout")) dim = true;
-        int pageCount = Mathf.Max(1, body.textInfo.pageCount);
-        int total = body.textInfo.characterCount;
-        for (int p = 1; p <= pageCount; p++)
+        for (int p = 0; p < pages.Count; p++)
         {
-            body.pageToDisplay = p;
-            int first = 0, end = total;
-            if (total > 0 && body.textInfo.pageCount >= p)
-            {
-                TMP_PageInfo info = body.textInfo.pageInfo[p - 1];
-                first = Mathf.Clamp(info.firstCharacterIndex, 0, total);
-                end = Mathf.Clamp(info.lastCharacterIndex + 1, first, total);
-            }
-            // 기존 대화창처럼 첫 Z는 아직 안 보인 글자를 완성, 다음 Z는 다음 문장.
-            float visible = first;
+            body.text = pages[p];
+            body.pageToDisplay = 1;
+            body.maxVisibleCharacters = int.MaxValue;
+            body.ForceMeshUpdate();
+            int end = body.textInfo.characterCount;
+
+            // 첫 Z는 현재 페이지 완성, 다음 Z는 다음 페이지/문장으로 이동.
+            float visible = 0f;
             float nextTypingSound = Time.unscaledTime;
-            body.maxVisibleCharacters = first;
-            advance.gameObject.SetActive(first >= end);
+            body.maxVisibleCharacters = 0;
+            advance.gameObject.SetActive(end == 0);
             yield return null;
             while (true)
             {
