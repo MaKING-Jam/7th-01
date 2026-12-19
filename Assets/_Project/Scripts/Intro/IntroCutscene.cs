@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
+[DefaultExecutionOrder(-500)]
 public sealed class IntroCutscene : MonoBehaviour
 {
     [SerializeField] private Sprite room;
@@ -17,6 +18,7 @@ public sealed class IntroCutscene : MonoBehaviour
 
     private static IntroCutscene instance;
     private static bool skipNextVillage;
+    private static int handledVillage = int.MinValue;
     private static readonly string[] Keys =
         { "intro_cut1", "intro_cut2", "intro_cut3", "opening_black" };
 
@@ -35,6 +37,9 @@ public sealed class IntroCutscene : MonoBehaviour
     {
         instance = null;
         skipNextVillage = false;
+        handledVillage = int.MinValue;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        GameEvents.DayStarted -= OnDayStarted;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -42,19 +47,62 @@ public sealed class IntroCutscene : MonoBehaviour
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
+        GameEvents.DayStarted -= OnDayStarted;
+        GameEvents.DayStarted += OnDayStarted;
+    }
+
+    // 에디터에서 Village를 직접 Play하는 경우에도 씬 이벤트와 별도로 확인.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void CheckInitialScene()
+    {
+        TryAutoStart(SceneManager.GetActiveScene(), true);
     }
 
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (scene.name != "Village" || mode != LoadSceneMode.Single) return;
-        if (skipNextVillage)
+        // ChiefMovement와 같은 활성 씬 판정. Editor의 Additive 로드도 허용.
+        if (scene != SceneManager.GetActiveScene()) return;
+        if (scene.name != "Village")
         {
+            handledVillage = int.MinValue;
+            return;
+        }
+        TryAutoStart(scene, false);
+    }
+
+    // DayManager가 먼저 1일차를 시작한 경우를 보완. 2/3일차에는 재생하지 않음.
+    private static void OnDayStarted(int day)
+    {
+        if (day == 1)
+            TryAutoStart(SceneManager.GetActiveScene(), true);
+    }
+
+    private static void TryAutoStart(Scene scene, bool allowDayOne)
+    {
+        if (!scene.IsValid() || scene.name != "Village" || scene.handle == handledVillage)
+            return;
+
+        if (skipNextVillage || instance != null)
+        {
+            handledVillage = scene.handle;
             skipNextVillage = false;
             return;
         }
-        // DayManager.Start()에서 Day가 1로 바뀌기 전 잠금. 다음 날에는 재생하지 않음.
-        if (GameState.I != null && GameState.I.Day == 0 && !GameState.I.InputLocked)
-            Spawn(null, true);
+
+        var gs = GameState.I;
+        if (gs == null)
+        {
+            Debug.LogWarning("[Intro] GameState 생성 대기 중.");
+            return;
+        }
+
+        if (gs.Day != 0 && !(allowDayOne && gs.Day == 1)) return;
+
+        // 같은 씬의 sceneLoaded, AfterSceneLoad, DayStarted 중 하나만 실행.
+        handledVillage = scene.handle;
+        Debug.Log("[Intro] Village 자동 재생 요청 / Day=" + gs.Day);
+        if (!Spawn(null, true))
+            Debug.LogError("[Intro] 자동 재생 실패. 위의 오류를 확인하세요.");
     }
 
     /// <summary>타이틀에서 새 게임 초기화 후 호출 가능. 성공 시 true.
@@ -67,20 +115,36 @@ public sealed class IntroCutscene : MonoBehaviour
     private static bool Spawn(Action onCompleted, bool inVillage)
     {
         if (instance != null) return false;
-        var prefab = Resources.Load<IntroCutscene>("Intro/IntroCutscene");
+        // Resources의 프리팹은 GameObject로 로드한 뒤 컴포넌트를 찾는다.
+        var prefab = Resources.Load<GameObject>("Intro/IntroCutscene");
         if (prefab == null)
         {
             Debug.LogError("[Intro] Resources/Intro/IntroCutscene prefab missing.");
             return false;
         }
-        var obj = Instantiate(prefab);
-        obj.name = "[IntroCutscene]";
-        if (!obj.Begin(onCompleted, inVillage))
+        var root = Instantiate(prefab);
+        root.name = "[IntroCutscene]";
+        var obj = root.GetComponent<IntroCutscene>();
+        if (obj == null)
         {
-            Destroy(obj.gameObject);
+            Debug.LogError("[Intro] Prefab에 IntroCutscene 스크립트가 없습니다.");
+            Destroy(root);
             return false;
         }
-        return true;
+
+        try
+        {
+            if (obj.Begin(onCompleted, inVillage)) return true;
+        }
+        catch (Exception e)
+        {
+            // 파손된 UI 등 초기화 예외가 나더라도 입력을 영구히 잠그지 않음.
+            Debug.LogException(e);
+            obj.ReleaseLock();
+        }
+
+        Destroy(root);
+        return false;
     }
 
     private bool Begin(Action callback, bool inVillage)
@@ -88,11 +152,19 @@ public sealed class IntroCutscene : MonoBehaviour
         if (started || instance != null) return false;
         if (room == null || boat == null || dialogueBox == null || font == null)
         {
-            Debug.LogError("[Intro] Missing sprite or font on prefab.");
+            Debug.LogError("[Intro] 프리팹 에셋 연결 누락: room=" + (room != null) +
+                ", boat=" + (boat != null) + ", dialogueBox=" + (dialogueBox != null) +
+                ", font=" + (font != null));
             return false;
         }
         state = GameState.I;
-        if (state == null || state.InputLocked || state.InDialogue) return false;
+        if (state == null)
+        {
+            Debug.LogError("[Intro] GameState가 없습니다.");
+            return false;
+        }
+        // 마을의 선행 대화/로드 잠금 때문에 인트로를 건너뛰지 않는다.
+        // 기존 잠금은 previousLock에 보관하여 완료 시 원상 복구한다.
 
         // 검증이 끝난 뒤에만 잠금을 얻는다. 재생 실패 시 게임은 정상 진입.
         var cuts = new DialogueLine[Keys.Length][];
@@ -117,6 +189,7 @@ public sealed class IntroCutscene : MonoBehaviour
         CreateUI();
         AudioManager.I?.StopBgm();
         StartCoroutine(Run(cuts));
+        Debug.Log("[Intro] 컷신 재생 시작. Z로 진행하세요.");
         return true;
     }
 
@@ -274,6 +347,7 @@ public sealed class IntroCutscene : MonoBehaviour
         yield return null;
         finished = true;
         ReleaseLock();
+        Debug.Log("[Intro] 컷신 재생 완료.");
         if (!autoVillage && completed != null) skipNextVillage = true;
         Action callback = completed;
         completed = null;
@@ -358,6 +432,12 @@ public sealed class IntroCutscene : MonoBehaviour
 
     private void Update()
     {
+        // 초기화 순서 때문에 다른 컴포넌트가 잠금을 풀었으면 인트로 동안만 다시 잠근다.
+        if (ownsLock && state != null && !state.InputLocked)
+        {
+            previousLock = false;
+            state.InputLocked = true;
+        }
         if (!started || picture == null || !picture.enabled || !dialogue.gameObject.activeSelf) return;
         if (shake > 0f)
         {
