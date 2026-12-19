@@ -1,0 +1,214 @@
+// 프리팹: Assets/_Project/Prefabs/Ritual/RitualManager.prefab → A가 Village 씬에 배치
+// Hall 씬(회의)에는 같은 프리팹을 하나 더 두고 인스펙터에서 "회의 모드" 값으로 바꿔서 쓴다.
+
+using System.Collections;
+using UnityEngine;
+
+/// <summary>
+/// 박수 의식 진행과 판정.
+/// 랜덤 간격으로 의식 시작 → 응답 창 안에 정답 방향 + Space → 짝·짝·짝 → 의심 증감.
+/// </summary>
+public class RitualManager : MonoBehaviour
+{
+    /// <summary>현재 씬의 RitualManager. 회의 진행(A)에서 TriggerRitual() 부를 때 사용.</summary>
+    public static RitualManager I { get; private set; }
+
+    /// <summary>짝 소리 타이밍 (0, 1, 2번째). AudioManager가 듣고 박수 소리 재생.</summary>
+    public static event System.Action<int> Clapped;
+
+    [Header("자동 의식 (탐색: 켬 / 회의: 끔)")]
+    [SerializeField] 
+    private bool autoSchedule = true;
+    [SerializeField] 
+    private Vector2 intervalRange = new Vector2(20f, 35f);
+    [SerializeField] 
+    private Vector2 demoIntervalRange = new Vector2(12f, 18f);
+    [SerializeField] 
+    private bool useDemoInterval = false;   // 시연 빌드용
+
+    [Header("판정 (탐색 1.5초 / 회의 1.0초)")]
+    [SerializeField] 
+    private float responseTime = 1.5f;
+    [SerializeField] 
+    private float clapInterval = 1f;        // 짝 사이 간격 → 의식 길이 3초
+    [SerializeField] 
+    private bool penalizeOffbeat = true;    // 의식 밖 Space +10 (회의 모드에선 끔: 소지품 검사가 Space 사용)
+
+    [Header("의심 수치")]
+    [SerializeField] 
+    private int successDelta = -10;
+    [SerializeField] 
+    private int failDelta = 30;
+    [SerializeField] 
+    private int moveDelta = 20;
+    [SerializeField] 
+    private int offbeatDelta = 10;
+
+    /// <summary>지금 의식 진행 중인지.</summary>
+    public bool IsActive { get; private set; }
+
+    private PlayerController player;
+    private LandmarkMarker[] markers;
+    private float timer;
+    private bool tutorialDone;
+
+    private void Awake()
+    {
+        I = this;
+    }
+
+    private void OnDestroy()
+    {
+        if (I == this) I = null;
+    }
+
+    private void Start()
+    {
+        // 씬 안에서 자동으로 찾음 → 인스펙터 연결 필요 없음 (A의 씬을 건드리지 않게)
+        player = FindObjectOfType<PlayerController>();
+        markers = FindObjectsOfType<LandmarkMarker>();
+
+        if (player == null) Debug.LogWarning("[Ritual] PlayerController를 못 찾음");
+        if (markers.Length == 0) Debug.LogWarning("[Ritual] LandmarkMarker가 씬에 없음");
+
+        ResetTimer();
+    }
+
+    private void Update()
+    {
+        // 디버그: Shift+1 → 의식 즉시 발생
+        bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        if (shift && Input.GetKeyDown(KeyCode.Alpha1)) TriggerRitual();
+
+        if (IsActive) return;   // 의식 중 판정은 코루틴에서
+
+        bool locked = GameState.I.InputLocked;
+
+        // 의식이 아닐 때 박수
+        if (penalizeOffbeat && !locked && Input.GetKeyDown(KeyCode.Space))
+        {
+            GameState.I.AddSuspicion(offbeatDelta);
+            Debug.Log($"[Ritual] 의식 밖 박수 +{offbeatDelta}");
+        }
+
+        // 컷신 중에는 타이머 멈춤. 대화 중(InDialogue)에는 계속 흐름 (대화 중에도 의식은 들어옴)
+        if (!autoSchedule || locked) return;
+
+        timer -= Time.deltaTime;
+        if (timer <= 0f) TriggerRitual();
+    }
+
+    /// <summary>
+    /// 의식을 지금 바로 시작. 회의 라운드 사이 의식, 삼박 마무리, 디버그 키에서 호출.
+    /// forced를 주면 그 장소로, 안 주면 씬의 마커 중 랜덤.
+    /// </summary>
+    public void TriggerRitual(Landmark? forced = null)
+    {
+        if (IsActive || player == null || markers.Length == 0) return;
+
+        LandmarkMarker target = PickMarker(forced);
+        if (target == null) return;
+
+        StartCoroutine(RitualRoutine(target));
+    }
+
+    private IEnumerator RitualRoutine(LandmarkMarker target)
+    {
+        IsActive = true;
+
+        // 첫 의식(1일차, 자동 의식)만 튜토리얼
+        bool tutorial = autoSchedule && !tutorialDone && GameState.I.Day <= 1;
+        tutorialDone = true;
+
+        Dir correct = SnapToDir(target.transform.position - player.transform.position);
+
+        // BGM 정지·주민 시선·A의 대화창 멈춤은 전부 이 이벤트를 듣고 각자 처리
+        GameEvents.RaiseRitualStarted(target.Landmark);
+
+        bool judged = false;
+        bool success = false;
+        bool moved = false;
+        int nextClap = 0;
+        float duration = clapInterval * 3f;
+        float t = 0f;
+
+        while (t < duration)
+        {
+            // 짝·짝·짝 (0 / 1 / 2초)
+            if (nextClap < 3 && t >= nextClap * clapInterval)
+            {
+                Clapped?.Invoke(nextClap);
+                nextClap++;
+            }
+
+            // 응답 시간 초과 → 실패 (Space보다 먼저 확인해야 늦은 박수가 성공으로 안 잡힘)
+            if (!judged && t > responseTime)
+            {
+                judged = true;
+                success = false;
+            }
+
+            // 첫 Space 한 번만 판정. 그 뒤 Space는 무시
+            if (!judged && Input.GetKeyDown(KeyCode.Space))
+            {
+                judged = true;
+                success = player.Facing == correct;
+            }
+
+            // 길게 눌러 실제로 움직였는지 (짧게 누르면 회전만 → A가 처리)
+            if (player.IsMoving) moved = true;
+
+            yield return null;
+            t += Time.deltaTime;
+        }
+
+        // 의심 반영 (RitualEnded보다 먼저 → 이벤트 받는 쪽이 갱신된 의심 값을 읽게)
+        if (!tutorial)
+        {
+            if (success)
+            {
+                GameState.I.AddSuspicion(successDelta);
+            }
+            else
+            {
+                GameState.I.AddSuspicion(failDelta);
+                GameState.I.MarkRitualMissed();
+            }
+
+            if (moved) GameState.I.AddSuspicion(moveDelta);
+        }
+
+        Debug.Log($"[Ritual] {target.Landmark} 정답 {correct} / 바라본 방향 {player.Facing} → " +
+                  $"{(success ? "성공" : "실패")}{(moved ? " + 이동" : "")}{(tutorial ? " (튜토리얼)" : "")} " +
+                  $"/ 의심 {GameState.I.Suspicion}");
+
+        IsActive = false;
+        GameEvents.RaiseRitualEnded(success);
+        ResetTimer();
+    }
+
+    /// <summary>플레이어 → 장소 벡터를 4방향으로. 가로 거리가 세로보다 크면 좌우, 아니면 상하.</summary>
+    private static Dir SnapToDir(Vector2 v)
+    {
+        if (Mathf.Abs(v.x) > Mathf.Abs(v.y))
+            return v.x > 0f ? Dir.Right : Dir.Left;
+        return v.y > 0f ? Dir.Up : Dir.Down;
+    }
+
+    private LandmarkMarker PickMarker(Landmark? forced)
+    {
+        if (forced == null) return markers[Random.Range(0, markers.Length)];
+
+        foreach (var m in markers)
+            if (m.Landmark == forced.Value) return m;
+
+        Debug.LogWarning($"[Ritual] {forced.Value} 마커가 씬에 없음");
+        return null;
+    }
+
+    private void ResetTimer()
+    {
+        Vector2 range = useDemoInterval ? demoIntervalRange : intervalRange;
+        timer = Random.Range(range.x, range.y);
+    }
+}

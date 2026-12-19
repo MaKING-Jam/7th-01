@@ -6,12 +6,14 @@ using UnityEngine;
 /// <summary>
 /// Art 폴더에 들어오는 png를 도트 규격으로 자동 임포트한다.
 /// Texture Type = Sprite, Filter = Point, Compression = None, PPU = 16.
+/// Characters 폴더 이미지는 처음 임포트할 때 피벗을 발밑 중앙(Bottom Center)으로.
 /// 그래픽이 같은 파일명으로 덮어써도 설정이 유지된다.
 /// </summary>
 public class SpriteImportSettings : AssetPostprocessor
 {
     // 이 경로 아래의 이미지에만 적용 (_Reference 등 다른 곳은 건드리지 않음)
     const string ArtPath = "Assets/_Project/Art/";
+    const string CharactersPath = "Assets/_Project/Art/Characters/";
     const int PixelsPerUnit = 16;
 
     /// <summary>텍스처가 임포트되기 직전에 Unity가 자동 호출.</summary>
@@ -27,6 +29,15 @@ public class SpriteImportSettings : AssetPostprocessor
         {
             importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = SpriteImportMode.Single;
+
+            // 캐릭터는 키가 제각각이라 피벗을 발밑에 둬야 땅에 서 있는 높이가 맞음
+            if (assetPath.StartsWith(CharactersPath))
+            {
+                var settings = new TextureImporterSettings();
+                importer.ReadTextureSettings(settings);   // 현재 설정을 통째로 읽어서
+                settings.spriteAlignment = (int)SpriteAlignment.BottomCenter;
+                importer.SetTextureSettings(settings);    // 피벗만 바꿔 다시 넣음
+            }
         }
 
         // 아래는 규격이라 매번 강제
