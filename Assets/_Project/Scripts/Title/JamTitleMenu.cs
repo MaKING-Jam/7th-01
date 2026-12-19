@@ -2,13 +2,11 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using TMPro;
 
-[RequireComponent(typeof(Image))]
 public sealed class JamTitleMenu : MonoBehaviour
 {
-    [SerializeField] private Sprite normal;
-    [SerializeField] private Sprite hover;
-    [SerializeField] private Sprite pressed;
+    [SerializeField] private TMP_Text label;
     [SerializeField] private string nextScene = "Village";
 
     private Button startButton;
@@ -16,21 +14,26 @@ public sealed class JamTitleMenu : MonoBehaviour
 
     private void Awake()
     {
-        // 씬에 배치된 원본 UI 이미지 그대로 Button 동작만 추가한다.
-        var image = GetComponent<Image>();
-        if (normal != null) image.sprite = normal;
+        // 박스 이미지는 없고, 흰색 갈무리 텍스트 자체가 클릭/호버 대상이다.
+        if (label == null) label = GetComponentInChildren<TMP_Text>(true);
+        if (label != null)
+        {
+            label.color = Color.white;
+            label.raycastTarget = true;
+        }
 
         startButton = GetComponent<Button>();
         if (startButton == null) startButton = gameObject.AddComponent<Button>();
-        startButton.targetGraphic = image;
-        startButton.transition = Selectable.Transition.SpriteSwap;
-        startButton.spriteState = new SpriteState
-        {
-            highlightedSprite = hover,
-            pressedSprite = pressed,
-            selectedSprite = hover,
-            disabledSprite = normal
-        };
+        startButton.targetGraphic = label;
+        startButton.transition = Selectable.Transition.ColorTint;
+        var colors = ColorBlock.defaultColorBlock;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = Color.white;
+        colors.selectedColor = Color.white;
+        colors.pressedColor = new Color(1f, 1f, 1f, 0.65f);
+        colors.disabledColor = new Color(1f, 1f, 1f, 0.5f);
+        colors.fadeDuration = 0.08f;
+        startButton.colors = colors;
         var navigation = startButton.navigation;
         navigation.mode = Navigation.Mode.None;
         startButton.navigation = navigation;
