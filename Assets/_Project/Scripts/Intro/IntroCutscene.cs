@@ -38,10 +38,11 @@ public sealed class IntroCutscene : MonoBehaviour
     private Action completed;
     private CanvasGroup overlay;
     private Image picture, curtain;
+    private RawImage edgeShade;
+    private Texture2D edgeShadeTexture;
     private RectTransform pictureRect, dialogue;
     private TextMeshProUGUI speaker, body, advance;
     private float shake;
-    private bool dim;
     private bool applicationQuitting;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -251,6 +252,15 @@ public sealed class IntroCutscene : MonoBehaviour
         pictureRect = picture.rectTransform;
         pictureRect.sizeDelta = new Vector2(480, 270);
 
+        // 배 위에서 의식이 흐려지는 연출. 기존 픽셀 그림은 그대로 두고 가장자리만 어둡게.
+        var edgeRect = Rect("Drowsy vignette", viewport, Vector2.zero, Vector2.zero);
+        Stretch(edgeRect);
+        edgeShade = edgeRect.gameObject.AddComponent<RawImage>();
+        edgeShadeTexture = CreateEdgeShade();
+        edgeShade.texture = edgeShadeTexture;
+        edgeShade.raycastTarget = false;
+        SetEdgeShade(0f);
+
         // 컷 위의 암전은 대사창과 독립: 배경이 어두워져도 문장은 보인다.
         curtain = MakeImage("Curtain", viewport, Color.black, null);
         Stretch(curtain.rectTransform);
@@ -331,7 +341,7 @@ public sealed class IntroCutscene : MonoBehaviour
             shake = 0f;
             pictureRect.sizeDelta = new Vector2(480, 270);
             pictureRect.anchoredPosition = Vector2.zero;
-            dim = false;
+            SetEdgeShade(0f);
             picture.sprite = images[cut];
             picture.enabled = images[cut] != null;
 
@@ -341,7 +351,7 @@ public sealed class IntroCutscene : MonoBehaviour
             // 암전 대사 중에도 배 엔진/파도 환경음 유지.
 
             yield return FadeCurtain(1f, cut == 3 ? 1f : 0f, cut == 0 ? fadeSeconds : fadeSeconds * 0.5f);
-            dialogue.gameObject.SetActive(true);
+            // 각 대사가 창을 열고, 연출 지문은 화면과 소리만 재생한다.
             for (int line = 0; line < cuts[cut].Length; line++)
                 yield return PlayLine(cuts[cut][line], cut, line);
 
@@ -404,6 +414,16 @@ public sealed class IntroCutscene : MonoBehaviour
     private IEnumerator PlayLine(DialogueLine line, int cut, int index)
     {
         if (line == null) yield break;
+        if (IsStandaloneStage(line))
+        {
+            yield return PlayStage(line, cut, index);
+            yield break;
+        }
+
+        // 원본 대본은 보존하고, 실제 대사에 포함된 연출 지시만 화면에서 제외한다.
+        line = OpeningDisplayLine(line);
+        if (string.IsNullOrEmpty(line.text)) yield break;
+        dialogue.gameObject.SetActive(true);
         speaker.text = line.speaker ?? "";
         speaker.gameObject.SetActive(!string.IsNullOrEmpty(speaker.text));
         body.color = GameTextPalette.DialogueColor(HasFx(line, "red"),
@@ -412,20 +432,9 @@ public sealed class IntroCutscene : MonoBehaviour
         var pages = new List<string>();
         DialoguePagination.Build(body, line.text, pages);
 
-        // dialogue.json의 각 연출 대사 시작에서 한 번만 재생 (페이지/스킵과 무관).
-        if (cut == 0 && index == 2)
-            AudioManager.I?.Play(Sfx.PhoneNotify);
-        else if (cut == 2 && index == 2)
-            PlaySceneSfx(bottleDrop, 0.95f);
-        else if (cut == 3 && index == 2)
-        {
-            PlaySceneSfx(dragging, 0.85f);
-            StartCutsceneFootsteps(false);
-        }
-
         bool slow = HasFx(line, "slow");
-        if (HasFx(line, "shake")) shake = 1f;
-        if (HasFx(line, "vignette") || HasFx(line, "fadeout")) dim = true;
+        shake = HasFx(line, "shake") ? 1f : 0f;
+        if (shake == 0f) ResetPictureMotion();
         for (int p = 0; p < pages.Count; p++)
         {
             body.text = pages[p];
@@ -466,6 +475,127 @@ public sealed class IntroCutscene : MonoBehaviour
                 yield return null;
             }
         }
+
+        // 답장 지문은 화면에 쓰지 않고 대사를 다 읽은 뒤 짧은 입력음으로 표현.
+        // 다음 항구 컷은 기존과 동일하게 이어진다.
+        if (cut == 0 && index == 6)
+        {
+            dialogue.gameObject.SetActive(false);
+            AudioManager.I?.Play(Sfx.Select, 0.6f);
+            yield return new WaitForSecondsRealtime(0.35f);
+        }
+    }
+
+    // 인트로에만 적용. NPC/회의/엔딩 등 다른 대본에는 손대지 않는다.
+    internal static bool IsStandaloneStage(DialogueLine line)
+    {
+        string text = (line?.text ?? "").Trim();
+        return line != null && line.type == "narration" &&
+               text.StartsWith("(") && text.EndsWith(")");
+    }
+
+    internal static DialogueLine OpeningDisplayLine(DialogueLine line)
+    {
+        string text = line.text ?? "";
+        bool quiet = text.Contains("(작게)") || text.Contains("(멀리서, 웃으며)");
+        // 정 씨 국그릇 지문은 요청에 따라 보존. 나머지 실제 말에 붙은 연출 지시만 제거.
+        string[] cues = { "(답장을 보낸다)", "(생수병을 건넨다)", "(웃으며)", "(작게)", "(멀리서, 웃으며)" };
+        foreach (string cue in cues) text = text.Replace(cue, "");
+        var fx = new List<string>(line.fx ?? Array.Empty<string>());
+        if (quiet && !fx.Contains("small")) fx.Add("small");
+        return new DialogueLine
+        {
+            speaker = line.speaker, portrait = line.portrait, text = text.Trim(),
+            type = line.type, fx = fx.ToArray()
+        };
+    }
+
+    private IEnumerator PlayStage(DialogueLine line, int cut, int index)
+    {
+        dialogue.gameObject.SetActive(false);
+        shake = 0f;
+        ResetPictureMotion();
+
+        // 원룸·항구·암전 도입은 기존 그림/환경음 자체가 연출이다.
+        if (cut == 0 && index == 2)
+        {
+            AudioManager.I?.Play(Sfx.PhoneNotify);
+            yield return new WaitForSecondsRealtime(0.85f);
+        }
+        else if (cut == 2 && index == 0)
+        {
+            // 배 위에 들어서면 대사 전에 시야 가장자리부터 흐려진다.
+            yield return FadeEdgeShade(0f, 0.65f, 0.75f);
+        }
+        else if (cut == 2 && index == 2)
+        {
+            // 생수병은 기존 컷 그림과 낙하 효과음을 사용한다.
+            // 순간적으로 짧게 흔들고 시야를 더 어둡게 한다.
+            PlaySceneSfx(bottleDrop, 0.95f);
+            shake = 1f;
+            yield return FadeEdgeShade(0.65f, 0.95f, 0.65f);
+            shake = 0f;
+            ResetPictureMotion();
+        }
+        else if (cut == 3 && index == 2)
+        {
+            PlaySceneSfx(dragging, 0.85f);
+            StartCutsceneFootsteps(false);
+            yield return new WaitForSecondsRealtime(1.1f);
+        }
+        else if (HasFx(line, "fadeout"))
+        {
+            // 지문을 Z로 읽는 대신 실제 암전을 끝까지 재생한다.
+            yield return FadeCurtain(curtain.color.a, 1f, fadeSeconds);
+        }
+        else
+        {
+            yield return new WaitForSecondsRealtime(0.65f);
+        }
+    }
+
+    private static Texture2D CreateEdgeShade()
+    {
+        const int width = 128, height = 72;
+        var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        texture.name = "Opening edge shade";
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.filterMode = FilterMode.Bilinear;
+        var pixels = new Color32[width * height];
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            float dx = Mathf.Abs(x / (width - 1f) * 2f - 1f);
+            float dy = Mathf.Abs(y / (height - 1f) * 2f - 1f);
+            float radius = Mathf.Sqrt(dx * dx + dy * dy);
+            float alpha = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.48f, 1.22f, radius));
+            pixels[y * width + x] = new Color32(0, 0, 0, (byte)Mathf.RoundToInt(alpha * 255f));
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return texture;
+    }
+
+    private void SetEdgeShade(float opacity)
+    {
+        if (edgeShade != null)
+            edgeShade.color = new Color(1f, 1f, 1f, Mathf.Clamp01(opacity));
+    }
+
+    private IEnumerator FadeEdgeShade(float from, float to, float seconds)
+    {
+        for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+        {
+            SetEdgeShade(Mathf.Lerp(from, to, Mathf.Clamp01(t / seconds)));
+            yield return null;
+        }
+        SetEdgeShade(to);
+    }
+
+    private void ResetPictureMotion()
+    {
+        pictureRect.sizeDelta = new Vector2(480, 270);
+        pictureRect.anchoredPosition = Vector2.zero;
     }
 
     // 컷신 자체 AudioSource를 사용해 플레이어 걷기 제어와 충돌하지 않는다.
@@ -536,7 +666,7 @@ public sealed class IntroCutscene : MonoBehaviour
         if (cutsceneFootsteps != null && cutsceneFootsteps.loop && cutsceneFootsteps.isPlaying &&
             cutsceneFootsteps.time >= FootstepLoopEnd)
             cutsceneFootsteps.time = 0f;
-        if (!started || picture == null || !picture.enabled || !dialogue.gameObject.activeSelf) return;
+        if (!started || picture == null || !picture.enabled || overlay == null || overlay.alpha <= 0f) return;
         if (shake > 0f)
         {
             pictureRect.sizeDelta = new Vector2(484, 274);
@@ -544,8 +674,6 @@ public sealed class IntroCutscene : MonoBehaviour
                 Mathf.Round(Mathf.Sin(Time.unscaledTime * 8f) * 2f),
                 Mathf.Round(Mathf.Cos(Time.unscaledTime * 5f)));
         }
-        if (dim)
-            SetCurtain(Mathf.MoveTowards(curtain.color.a, 1f, Time.unscaledDeltaTime));
     }
 
     private void AcquireLock()
@@ -569,6 +697,7 @@ public sealed class IntroCutscene : MonoBehaviour
     {
         if (instance == this) instance = null;
         ReleaseLock();
+        if (edgeShadeTexture != null) Destroy(edgeShadeTexture);
 
         // Play 종료 시 소리 객체도 함께 삭제되므로 종료 중에는 호출하지 않음.
         // 타이틀/다른 씬으로 중간 전환한 경우만 살아 있는 매니저의 환경음을 끈다.
