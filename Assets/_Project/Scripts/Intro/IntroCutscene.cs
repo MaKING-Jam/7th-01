@@ -1,0 +1,386 @@
+// 새 게임의 첫 Village 진입 시 납치 인트로 자동 재생.
+// 타이틀 담당자는 필요하면 IntroCutscene.TryPlay(기존 씬 전환 콜백)으로 먼저 재생 가능.
+using System;
+using System.Collections;
+using TMPro;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+public sealed class IntroCutscene : MonoBehaviour
+{
+    [SerializeField] private Sprite room;
+    [SerializeField] private Sprite boat;
+    [SerializeField] private Sprite dialogueBox;
+    [SerializeField] private TMP_FontAsset font;
+    [SerializeField, Min(0f)] private float fadeSeconds = 1f;
+
+    private static IntroCutscene instance;
+    private static bool skipNextVillage;
+    private static readonly string[] Keys =
+        { "intro_cut1", "intro_cut2", "intro_cut3", "opening_black" };
+
+    private GameState state;
+    private bool previousLock, ownsLock, autoVillage, finished, started;
+    private Action completed;
+    private CanvasGroup overlay;
+    private Image picture, curtain;
+    private RectTransform pictureRect, dialogue;
+    private TextMeshProUGUI speaker, body, advance;
+    private float shake;
+    private bool dim;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        instance = null;
+        skipNextVillage = false;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void Register()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.name != "Village" || mode != LoadSceneMode.Single) return;
+        if (skipNextVillage)
+        {
+            skipNextVillage = false;
+            return;
+        }
+        // DayManager.Start()에서 Day가 1로 바뀌기 전 잠금. 다음 날에는 재생하지 않음.
+        if (GameState.I != null && GameState.I.Day == 0 && !GameState.I.InputLocked)
+            Spawn(null, true);
+    }
+
+    /// <summary>타이틀에서 새 게임 초기화 후 호출 가능. 성공 시 true.
+    /// 재생이 끝나면 기존 씬 전환 콜백 실행. false면 호출자가 기존 흐름을 유지한다.</summary>
+    public static bool TryPlay(Action onCompleted = null)
+    {
+        return Spawn(onCompleted, SceneManager.GetActiveScene().name == "Village");
+    }
+
+    private static bool Spawn(Action onCompleted, bool inVillage)
+    {
+        if (instance != null) return false;
+        var prefab = Resources.Load<IntroCutscene>("Intro/IntroCutscene");
+        if (prefab == null)
+        {
+            Debug.LogError("[Intro] Resources/Intro/IntroCutscene prefab missing.");
+            return false;
+        }
+        var obj = Instantiate(prefab);
+        obj.name = "[IntroCutscene]";
+        if (!obj.Begin(onCompleted, inVillage))
+        {
+            Destroy(obj.gameObject);
+            return false;
+        }
+        return true;
+    }
+
+    private bool Begin(Action callback, bool inVillage)
+    {
+        if (started || instance != null) return false;
+        if (room == null || boat == null || dialogueBox == null || font == null)
+        {
+            Debug.LogError("[Intro] Missing sprite or font on prefab.");
+            return false;
+        }
+        state = GameState.I;
+        if (state == null || state.InputLocked || state.InDialogue) return false;
+
+        // 검증이 끝난 뒤에만 잠금을 얻는다. 재생 실패 시 게임은 정상 진입.
+        var cuts = new DialogueLine[Keys.Length][];
+        for (int i = 0; i < Keys.Length; i++)
+        {
+            cuts[i] = DialogueData.getLines(Keys[i]);
+            if (cuts[i] == null || cuts[i].Length == 0)
+            {
+                Debug.LogError("[Intro] Missing dialogue: " + Keys[i]);
+                return false;
+            }
+        }
+
+        started = true;
+        instance = this;
+        completed = callback;
+        autoVillage = inVillage;
+        previousLock = state.InputLocked;
+        state.InputLocked = true;
+        ownsLock = true;
+
+        CreateUI();
+        AudioManager.I?.StopBgm();
+        StartCoroutine(Run(cuts));
+        return true;
+    }
+
+    // 프리팹을 별도 테스트 씬/타이틀에 직접 배치해도 동작한다.
+    private void Start()
+    {
+        if (started) return;
+        if (instance != null || !Begin(null, SceneManager.GetActiveScene().name == "Village"))
+            Destroy(gameObject);
+    }
+
+    private void CreateUI()
+    {
+        // ScreenSpaceOverlay Canvas를 프리팹 루트에 두어 씬 계층과 무관하게 표시.
+        var canvasObj = gameObject;
+        canvasObj.layer = 5;
+        var canvas = canvasObj.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 30000;
+        canvas.pixelPerfect = true;
+
+        var scaler = canvasObj.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(480, 270);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        overlay = canvasObj.AddComponent<CanvasGroup>();
+        canvasObj.AddComponent<GraphicRaycaster>();
+        // 바탕은 마우스 클릭도 차단하지만 진행은 Z키만 사용한다.
+        overlay.blocksRaycasts = true;
+        overlay.interactable = false;
+        var root = (RectTransform)canvasObj.transform;
+
+        var black = MakeImage("Black backdrop", root, Color.black, null);
+        Stretch(black.rectTransform);
+        black.raycastTarget = true;
+
+        // 16:9 원본 픽셀 아트 보존; 다른 화면 비율은 바깥 검은 여백.
+        var viewport = Rect("480x270", root, Vector2.zero, new Vector2(480, 270));
+        viewport.gameObject.AddComponent<RectMask2D>();
+        picture = MakeImage("Cut", viewport, Color.white, room);
+        pictureRect = picture.rectTransform;
+        pictureRect.sizeDelta = new Vector2(480, 270);
+
+        // 컷 위의 암전은 대사창과 독립: 배경이 어두워져도 문장은 보인다.
+        curtain = MakeImage("Curtain", viewport, Color.black, null);
+        Stretch(curtain.rectTransform);
+
+        dialogue = Rect("Dialogue", viewport, new Vector2(0, -97), new Vector2(306, 64));
+        var frame = MakeImage("UI_DialogBox", dialogue, Color.white, dialogueBox);
+        Stretch(frame.rectTransform);
+
+        speaker = MakeText("Speaker", dialogue, new Vector2(-4, 23), new Vector2(282, 15),
+            11, TextAlignmentOptions.MidlineLeft);
+        speaker.color = new Color32(201, 160, 106, 255);
+        body = MakeText("Body", dialogue, new Vector2(-4, -3), new Vector2(282, 36),
+            11, TextAlignmentOptions.TopLeft);
+        body.overflowMode = TextOverflowModes.Page;
+        body.enableWordWrapping = true;
+        advance = MakeText("Next Z", dialogue, new Vector2(133, -23), new Vector2(32, 13),
+            10, TextAlignmentOptions.MidlineRight);
+        advance.text = "Z ▼";
+        dialogue.gameObject.SetActive(false);
+    }
+
+    private static RectTransform Rect(string name, Transform parent, Vector2 position, Vector2 size)
+    {
+        var obj = new GameObject(name, typeof(RectTransform));
+        obj.layer = 5;
+        var rect = (RectTransform)obj.transform;
+        rect.SetParent(parent, false);
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+        return rect;
+    }
+
+    private static void Stretch(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+    }
+
+    private static Image MakeImage(string name, Transform parent, Color color, Sprite sprite)
+    {
+        var rect = Rect(name, parent, Vector2.zero, Vector2.zero);
+        var img = rect.gameObject.AddComponent<Image>();
+        img.sprite = sprite;
+        img.color = color;
+        img.raycastTarget = false;
+        return img;
+    }
+
+    private TextMeshProUGUI MakeText(string name, Transform parent, Vector2 pos, Vector2 size,
+        float fontSize, TextAlignmentOptions alignment)
+    {
+        var txt = Rect(name, parent, pos, size).gameObject.AddComponent<TextMeshProUGUI>();
+        txt.font = font;
+        txt.fontSize = fontSize;
+        txt.color = new Color32(242, 236, 223, 255);
+        txt.alignment = alignment;
+        txt.richText = false;
+        txt.raycastTarget = false;
+        txt.enableAutoSizing = false;
+        return txt;
+    }
+
+    private IEnumerator Run(DialogueLine[][] cuts)
+    {
+        // DayManager.Start가 마을 BGM을 켜므로 다음 프레임에 다시 정지.
+        yield return null;
+        AudioManager.I?.StopBgm();
+        AudioManager.I?.SetWalking(false);
+
+        var images = new Sprite[] { room, boat, boat, null };
+        for (int cut = 0; cut < cuts.Length; cut++)
+        {
+            dialogue.gameObject.SetActive(false);
+            shake = 0f;
+            pictureRect.sizeDelta = new Vector2(480, 270);
+            pictureRect.anchoredPosition = Vector2.zero;
+            dim = false;
+            picture.sprite = images[cut];
+            picture.enabled = images[cut] != null;
+
+            if (cut == 0) AudioManager.I?.PlayAmbience(Sfx.IntroRoom, fadeSeconds);
+            if (cut == 1) AudioManager.I?.PlayAmbience(Sfx.IntroHarbor, fadeSeconds);
+            if (cut == 2) AudioManager.I?.PlayAmbience(Sfx.IntroBoat, fadeSeconds);
+            // 암전 대사 중에도 배 엔진/파도 환경음 유지.
+
+            yield return FadeCurtain(1f, cut == 3 ? 1f : 0f, cut == 0 ? fadeSeconds : fadeSeconds * 0.5f);
+            dialogue.gameObject.SetActive(true);
+            for (int line = 0; line < cuts[cut].Length; line++)
+                yield return PlayLine(cuts[cut][line], cut, line);
+
+            dialogue.gameObject.SetActive(false);
+            if (cut < cuts.Length - 1)
+                yield return FadeCurtain(curtain.color.a, 1f, fadeSeconds * 0.5f);
+        }
+
+        AudioManager.I?.StopAmbience(fadeSeconds);
+        // 마을로 서서히 드러나게 하되 전환 중에는 플레이어와 타이머 계속 잠금.
+        if (autoVillage)
+        {
+            for (float t = 0; t < fadeSeconds; t += Time.unscaledDeltaTime)
+            {
+                overlay.alpha = 1f - Mathf.Clamp01(t / fadeSeconds);
+                yield return null;
+            }
+            overlay.alpha = 0f;
+            AudioManager.I?.PlayBgm(Bgm.Village);
+        }
+
+        // 마지막 Z 입력이 같은 프레임에 마을 상호작용으로 전달되지 않도록 한다.
+        yield return null;
+        finished = true;
+        ReleaseLock();
+        if (!autoVillage && completed != null) skipNextVillage = true;
+        Action callback = completed;
+        completed = null;
+        if (instance == this) instance = null;
+        Destroy(gameObject);
+        callback?.Invoke();
+    }
+
+    private IEnumerator PlayLine(DialogueLine line, int cut, int index)
+    {
+        if (line == null) yield break;
+        speaker.text = line.speaker ?? "";
+        speaker.gameObject.SetActive(!string.IsNullOrEmpty(speaker.text));
+        body.text = line.text ?? "";
+        body.color = line.type == "system"
+            ? new Color32(201, 160, 106, 255) : new Color32(242, 236, 223, 255);
+        body.pageToDisplay = 1;
+        body.maxVisibleCharacters = int.MaxValue;
+        Canvas.ForceUpdateCanvases();
+        body.ForceMeshUpdate();
+
+        if (cut == 0 && index == 2)
+            AudioManager.I?.Play(Sfx.PhoneNotify);
+
+        bool slow = HasFx(line, "slow");
+        if (HasFx(line, "shake")) shake = 1f;
+        if (HasFx(line, "vignette") || HasFx(line, "fadeout")) dim = true;
+        int pageCount = Mathf.Max(1, body.textInfo.pageCount);
+        int total = body.textInfo.characterCount;
+        for (int p = 1; p <= pageCount; p++)
+        {
+            body.pageToDisplay = p;
+            int first = 0, end = total;
+            if (total > 0 && body.textInfo.pageCount >= p)
+            {
+                TMP_PageInfo info = body.textInfo.pageInfo[p - 1];
+                first = Mathf.Clamp(info.firstCharacterIndex, 0, total);
+                end = Mathf.Clamp(info.lastCharacterIndex + 1, first, total);
+            }
+            // 기존 대화창처럼 첫 Z는 아직 안 보인 글자를 완성, 다음 Z는 다음 문장.
+            float visible = first;
+            body.maxVisibleCharacters = first;
+            advance.gameObject.SetActive(first >= end);
+            yield return null;
+            while (true)
+            {
+                bool pressed = Input.GetKeyDown(KeyCode.Z);
+                if (pressed)
+                {
+                    if (visible >= end) break;
+                    visible = end;
+                }
+                else
+                    visible = Mathf.Min(end, visible + (slow ? 16f : 42f) * Time.unscaledDeltaTime);
+                body.maxVisibleCharacters = Mathf.FloorToInt(visible);
+                advance.gameObject.SetActive(visible >= end);
+                yield return null;
+            }
+        }
+    }
+
+    private static bool HasFx(DialogueLine line, string key)
+    {
+        return line.fx != null && Array.IndexOf(line.fx, key) >= 0;
+    }
+
+    private IEnumerator FadeCurtain(float from, float to, float seconds)
+    {
+        // 암전 화면에서는 별도의 페이드 없이 검정 유지.
+        for (float t = 0; t < seconds; t += Time.unscaledDeltaTime)
+        {
+            SetCurtain(Mathf.Lerp(from, to, Mathf.Clamp01(t / seconds)));
+            yield return null;
+        }
+        SetCurtain(to);
+    }
+
+    private void SetCurtain(float a)
+    {
+        curtain.color = new Color(0, 0, 0, a);
+    }
+
+    private void Update()
+    {
+        if (!started || picture == null || !picture.enabled || !dialogue.gameObject.activeSelf) return;
+        if (shake > 0f)
+        {
+            pictureRect.sizeDelta = new Vector2(484, 274);
+            pictureRect.anchoredPosition = new Vector2(
+                Mathf.Round(Mathf.Sin(Time.unscaledTime * 8f) * 2f),
+                Mathf.Round(Mathf.Cos(Time.unscaledTime * 5f)));
+        }
+        if (dim)
+            SetCurtain(Mathf.MoveTowards(curtain.color.a, 1f, Time.unscaledDeltaTime));
+    }
+
+    private void ReleaseLock()
+    {
+        if (!ownsLock) return;
+        ownsLock = false;
+        if (state != null) state.InputLocked = previousLock;
+    }
+
+    private void OnDestroy()
+    {
+        if (instance == this) instance = null;
+        ReleaseLock();
+        if (started && !finished) AudioManager.I?.StopAmbience(0f);
+    }
+}
