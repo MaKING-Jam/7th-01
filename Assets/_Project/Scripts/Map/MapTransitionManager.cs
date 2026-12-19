@@ -10,6 +10,8 @@ public class MapTransitionManager : MonoBehaviour
     [SerializeField] private GameObject currentArea;
     [SerializeField] private float fadeDuration = 0.2f;
 
+    public GameObject CurrentArea => currentArea;
+
     private bool isTransitioning;
 
     private void Awake()
@@ -128,4 +130,6 @@ public class MapTransitionManager : MonoBehaviour
             I = null;
         }
     }
+
+    
 }
