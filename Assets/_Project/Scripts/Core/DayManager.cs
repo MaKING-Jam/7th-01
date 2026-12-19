@@ -47,6 +47,9 @@ public class DayManager : MonoBehaviour
 
     private void Start()
     {
+        // Village 씬 들어올 때 마을 BGM 시작 (씬 파일 말고 여기서 틂)
+        AudioManager.I?.PlayBgm(Bgm.Village);
+
         var gs = GameState.I;
 
         // 새 게임이면 1일차, 회의 끝나고 돌아온 거면(시간 0) 다음 날
