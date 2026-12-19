@@ -1,70 +1,100 @@
-// Hall 씬 전용. 씬에 둘 필요 없음: Hall 씬이 열리면 자동으로 생김 (A 씬을 안 건드리려고).
-// v5 설득 연쇄: 이름 있는 주민 1명이 깨어날 때마다 일반 주민 2명도 같이 깨어남 (4명 다 깨우면 12명 전원).
+// 씬에 둘 필요 없음: 게임 시작 시 자동 생성. 회의장(ChiefHall/MeetingActors)이 켜지면 그 주민들을 관리.
+// 회의는 별도 Hall 씬이 아니라 Village 씬 안 이장님 집 대청에서 진행됨 (A의 DayMeetingController).
+// v5 설득 연쇄: 이름 있는 주민 1명이 깨어날 때마다 일반 주민 2명도 같이 깨어남.
 
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 대청 주민들의 깨어남 연출. GameEvents.VillagerAwakened(이름 있는 주민 ID)를 듣고
-/// 그 주민 + 아직 안 깨어난 일반 주민 2명을 주인공 쪽으로 고개 돌리게 함.
-/// 일반 주민은 GameState에 따로 기록하지 않음 (계약 그대로, 탈출 조건은 이름 있는 주민만 셈).
+/// 대청 주민 관리. MeetingActors 아래 그림 오브젝트마다 MeetingActor를 붙이고,
+/// GameEvents.VillagerAwakened를 들어서 그 주민 + 일반 주민 2명을 주인공 쪽으로 고개 돌리게 함.
+/// 일반 주민 깨어남은 GameState에 기록하지 않음 (계약 그대로, 탈출 조건은 이름 있는 주민만 셈).
 /// </summary>
 public class HallCrowd : MonoBehaviour
 {
-    public const string HallScene = "Hall";
+    const string ActorsName = "MeetingActors";
     const int ExtrasPerNamed = 2;
 
-    /// <summary>현재 Hall의 주민 관리. FinalClapController가 일반 주민 목록을 가져갈 때 사용.</summary>
+    /// <summary>항상 있음 (DontDestroyOnLoad). FinalClapController가 주민 목록을 가져갈 때 사용.</summary>
     public static HallCrowd I { get; private set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    static void Hook()
+    static void AutoCreate()
     {
-        SceneManager.sceneLoaded += (scene, mode) =>
-        {
-            if (scene.name != HallScene) return;
-            new GameObject("[HallCrowd]").AddComponent<HallCrowd>();   // 씬 오브젝트라 씬이 바뀌면 같이 사라짐
-        };
+        var go = new GameObject("[HallCrowd]");
+        DontDestroyOnLoad(go);
+        go.AddComponent<HallCrowd>();
     }
 
-    Villager[] villagers;
-    Transform player;
+    Transform actorsRoot;                 // 지금 씬의 MeetingActors (회의 때만 켜짐)
+    readonly List<MeetingActor> actors = new List<MeetingActor>();
+    bool wasActive;
+    float findTimer;
 
     private void Awake() => I = this;
-
-    private void OnDestroy()
-    {
-        if (I == this) I = null;
-    }
-
+    private void OnDestroy() { if (I == this) I = null; }
     private void OnEnable() => GameEvents.VillagerAwakened += OnAwakened;
     private void OnDisable() => GameEvents.VillagerAwakened -= OnAwakened;
 
-    private void Start()
+    private void Update()
     {
-        Refresh();
-
-        // 이미 깨어난 주민이 있으면(회의 도중 씬을 다시 불러온 경우 등) 바로 맞춰 둠
-        int named = 0;
-        foreach (var v in villagers)
+        // 처음 켜진 회의장을 찾아 주민을 붙잡음 (씬이 바뀌면 actorsRoot가 사라져서 다시 찾음)
+        if (actorsRoot == null)
         {
-            if (!v.IsNamed || !IsAwakeInState(v.VillagerId)) continue;
-            v.Awaken(LookTarget(v));
+            findTimer -= Time.unscaledDeltaTime;
+            if (findTimer > 0f) return;
+            findTimer = 0.5f;   // 매 프레임 Find 하지 않게
+
+            var go = GameObject.Find(ActorsName);   // 켜져 있을 때만 찾힘
+            if (go == null) return;
+            actorsRoot = go.transform;
+            Collect();
+            wasActive = false;
+        }
+
+        // 회의장이 켜지는 순간(회의 시작)마다 깨어난 상태를 맞춤
+        bool active = actorsRoot.gameObject.activeInHierarchy;
+        if (active && !wasActive) SyncFromState();
+        wasActive = active;
+    }
+
+    /// <summary>MeetingActors 아래 그림 오브젝트마다 MeetingActor를 붙임 (이미 있으면 그대로).</summary>
+    private void Collect()
+    {
+        actors.Clear();
+        foreach (Transform child in actorsRoot)
+        {
+            if (child.GetComponent<SpriteRenderer>() == null) continue;
+            var a = child.GetComponent<MeetingActor>() ?? child.gameObject.AddComponent<MeetingActor>();
+            actors.Add(a);
+        }
+        Debug.Log($"[HallCrowd] 회의장 주민 {actors.Count}명 연결");
+    }
+
+    /// <summary>GameState에 이미 깨어난 주민이 있으면(다른 날 깨운 경우 등) 회의장 모습도 맞춤.</summary>
+    private void SyncFromState()
+    {
+        if (GameState.I == null) return;
+        int named = 0;
+        foreach (var a in actors)
+        {
+            if (a == null || !a.IsNamed || !IsAwakeInState(a.Id)) continue;
+            a.Awaken(PlayerPos(a));
             named++;
         }
-        AwakenExtras(named * ExtrasPerNamed, 0f);
+        int already = 0;
+        foreach (var a in actors) if (a != null && !a.IsNamed && !a.IsChief && a.IsAwake) already++;
+        AwakenExtras(named * ExtrasPerNamed - already, 0f);
     }
 
     private void OnAwakened(string id)
     {
-        Refresh();
-        foreach (var v in villagers)
-            if (v.VillagerId == id) v.Awaken(LookTarget(v));
+        if (actorsRoot == null || !actorsRoot.gameObject.activeInHierarchy) return;   // 회의장 밖이면 다음에 켜질 때 맞춤
+        foreach (var a in actors)
+            if (a != null && a.Id == id) a.Awaken(PlayerPos(a));
 
-        // 일반 주민 2명이 조금 늦게 따라 고개를 듦
         if (id == "jeong" || id == "choi" || id == "park" || id == "han")
-            AwakenExtras(ExtrasPerNamed, 0.4f);
+            AwakenExtras(ExtrasPerNamed, 0.4f);   // 일반 주민 2명이 조금 늦게 따라 고개를 듦
     }
 
     private void AwakenExtras(int count, float delayStep)
@@ -73,55 +103,49 @@ public class HallCrowd : MonoBehaviour
         for (int i = 0; i < count && sleeping.Count > 0; i++)
         {
             int pick = Random.Range(0, sleeping.Count);
-            sleeping[pick].Awaken(LookTarget(sleeping[pick]), delayStep * (i + 1));
+            sleeping[pick].Awaken(PlayerPos(sleeping[pick]), delayStep * (i + 1));
             sleeping.RemoveAt(pick);
         }
     }
 
-    /// <summary>아직 안 깨어난 일반 주민 (마지막 박수에서 따라 치는 쪽).</summary>
-    public List<Villager> SleepingExtras()
+    // ── FinalClapController가 쓰는 목록 ─────────────────────
+
+    /// <summary>지금 회의장에 있는(켜진) 주민 전부. 이장님 제외.</summary>
+    public List<MeetingActor> Present()
     {
-        Refresh();
-        var list = new List<Villager>();
-        foreach (var v in villagers)
-            if (v != null && v.isActiveAndEnabled && !v.IsNamed && !v.IsAwake) list.Add(v);
+        var list = new List<MeetingActor>();
+        foreach (var a in actors)
+            if (a != null && a.isActiveAndEnabled && !a.IsChief && !a.HasLeft) list.Add(a);
+        list.Sort((x, y) => x.GetInstanceID().CompareTo(y.GetInstanceID()));   // 순서 고정 (2명씩 차례로 쓰니까)
         return list;
     }
+
+    /// <summary>이름 있는 주민 찾기 (jeong/choi/park/han). 없거나 빠졌으면 null.</summary>
+    public MeetingActor Find(string id)
+    {
+        foreach (var a in Present())
+            if (a.Id == id) return a;
+        return null;
+    }
+
+    /// <summary>아직 안 깨어난 일반 주민 (마지막 박수에서 따라 치는 쪽).</summary>
+    public List<MeetingActor> SleepingExtras() => Present().FindAll(a => !a.IsNamed && !a.IsAwake);
 
     /// <summary>깨어난 일반 주민 (마지막 박수에서 이장님에게서 고개 돌리는 쪽).</summary>
-    public List<Villager> AwakeExtras()
-    {
-        Refresh();
-        var list = new List<Villager>();
-        foreach (var v in villagers)
-            if (v != null && v.isActiveAndEnabled && !v.IsNamed && v.IsAwake) list.Add(v);
-        // 찾는 순서가 매번 달라질 수 있어서 고정 (마지막 박수에서 2명씩 차례로 쓰니까)
-        list.Sort((x, y) => x.GetInstanceID().CompareTo(y.GetInstanceID()));
-        return list;
-    }
+    public List<MeetingActor> AwakeExtras() => Present().FindAll(a => !a.IsNamed && a.IsAwake);
 
-    private void Refresh()
-    {
-        // 빈 방석(빠진 주민)이 있어서 매번 새로 찾음
-        villagers = FindObjectsOfType<Villager>();
-        if (player == null)
-        {
-            var pc = FindObjectOfType<PlayerController>();
-            if (pc != null) player = pc.transform;
-        }
-    }
+    // ── 도우미 ───────────────────────────────────────────
 
-    private Vector3 LookTarget(Villager v)
+    private Vector3 PlayerPos(MeetingActor a)
     {
-        if (player != null) return player.position;
-        // 플레이어가 없으면 화면 아래쪽(관객 쪽)을 봄
-        return v.transform.position + Vector3.down;
+        var pc = FindObjectOfType<PlayerController>();
+        return pc != null ? pc.transform.position : a.transform.position + Vector3.down;
     }
 
     private static bool IsAwakeInState(string id)
     {
-        foreach (var a in GameState.I.Awakened)
-            if (a == id) return true;
+        foreach (var x in GameState.I.Awakened)
+            if (x == id) return true;
         return false;
     }
 }
