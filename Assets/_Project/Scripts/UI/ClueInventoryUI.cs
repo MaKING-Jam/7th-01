@@ -34,6 +34,13 @@ public class ClueInventoryUI : MonoBehaviour
     private Dictionary<string, Sprite> spriteMap
         = new Dictionary<string, Sprite>();
 
+    // 토론 제시 창에서도 인벤토리의 기존 원본 아이콘을 사용한다.
+    public Sprite GetClueIcon(ClueInfo clue)
+    {
+        if (clue == null || string.IsNullOrEmpty(clue.icon)) return null;
+        return spriteMap.TryGetValue(clue.icon, out Sprite icon) ? icon : null;
+    }
+
     private void Awake()
     {
         I = this;
