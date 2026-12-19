@@ -60,6 +60,7 @@ public class AudioManager : MonoBehaviour
     AudioSource bgm, drone, heartbeat, footstep, sfx;
     AudioSource ambA, ambB;      // 인트로 환경음 교차 페이드용 2개
     Coroutine ambFade;
+    bool shuttingDown;
     AudioLowPassFilter lowPass;
     readonly Dictionary<Bgm, AudioClip> bgmClips = new Dictionary<Bgm, AudioClip>();
     readonly Dictionary<Sfx, AudioClip> sfxClips = new Dictionary<Sfx, AudioClip>();
@@ -115,8 +116,18 @@ public class AudioManager : MonoBehaviour
         footstep.volume = SfxVolume[Sfx.Footstep];
     }
 
+    // Play 종료/앱 종료에서는 자식 AudioSource가 먼저 파괴될 수 있다.
+    void OnApplicationQuit() => shuttingDown = true;
+
+    void OnDestroy()
+    {
+        shuttingDown = true;
+        if (I == this) I = null;
+    }
+
     void Update()
     {
+        if (shuttingDown) return;
         UpdateSuspicionLayers();
 
         // 발소리: 마지막 걸음 뒤 무음 구간에 들어가면 처음으로 되감아 걸음 간격을 일정하게 유지
@@ -191,6 +202,7 @@ public class AudioManager : MonoBehaviour
     /// </summary>
     public void PlayAmbience(Sfx type, float fadeSeconds = 1f)
     {
+        if (shuttingDown || this == null || ambA == null || ambB == null) return;
         var clip = GetClip(type);
         if (clip == null) return;
         if (ambA.isPlaying && ambA.clip == clip) return;
@@ -206,6 +218,23 @@ public class AudioManager : MonoBehaviour
     /// <summary>환경음 끄기 (인트로 끝날 때). fadeSeconds 동안 줄어든 뒤 정지.</summary>
     public void StopAmbience(float fadeSeconds = 1f)
     {
+        // Unity의 파괴된 Object는 C# null과 다르게 동작하므로 명시적으로 확인.
+        if (shuttingDown || this == null || ambA == null || ambB == null) return;
+
+        // 씬 종료 등 즉시 정지 요청은 새 코루틴을 시작하지 않는다.
+        if (fadeSeconds <= 0f)
+        {
+            if (ambFade != null) StopCoroutine(ambFade);
+            ambFade = null;
+            ambA.Stop();
+            ambB.Stop();
+            ambA.clip = null;
+            ambB.clip = null;
+            ambA.volume = 0f;
+            ambB.volume = 0f;
+            return;
+        }
+
         (ambA, ambB) = (ambB, ambA);   // 지금 나오는 쪽을 B로 보내서 줄이기만 함
         ambA.Stop();
         ambA.clip = null;
@@ -221,13 +250,24 @@ public class AudioManager : MonoBehaviour
     /// <summary>A는 targetA까지 올리고 B는 0까지 내림. 끝나면 B 정지.</summary>
     IEnumerator AmbienceFade(float targetA, float seconds)
     {
+        if (shuttingDown || ambA == null || ambB == null) yield break;
         float startA = ambA.volume, startB = ambB.volume;
         for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
         {
+            if (shuttingDown || ambA == null || ambB == null)
+            {
+                ambFade = null;
+                yield break;
+            }
             float k = t / seconds;
             ambA.volume = Mathf.Lerp(startA, targetA, k);
             ambB.volume = Mathf.Lerp(startB, 0f, k);
             yield return null;
+        }
+        if (shuttingDown || ambA == null || ambB == null)
+        {
+            ambFade = null;
+            yield break;
         }
         ambA.volume = targetA;
         ambB.volume = 0f;

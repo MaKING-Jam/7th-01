@@ -31,6 +31,7 @@ public sealed class IntroCutscene : MonoBehaviour
     private TextMeshProUGUI speaker, body, advance;
     private float shake;
     private bool dim;
+    private bool applicationQuitting;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -493,10 +494,17 @@ public sealed class IntroCutscene : MonoBehaviour
         if (state != null) state.InputLocked = previousLock;
     }
 
+    private void OnApplicationQuit() => applicationQuitting = true;
+
     private void OnDestroy()
     {
         if (instance == this) instance = null;
         ReleaseLock();
-        if (started && !finished) AudioManager.I?.StopAmbience(0f);
+
+        // Play 종료 시 소리 객체도 함께 삭제되므로 종료 중에는 호출하지 않음.
+        // 타이틀/다른 씬으로 중간 전환한 경우만 살아 있는 매니저의 환경음을 끈다.
+        var audio = AudioManager.I;
+        if (started && !finished && !applicationQuitting && audio != null)
+            audio.StopAmbience(0f);
     }
 }
