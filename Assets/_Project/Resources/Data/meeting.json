@@ -1,0 +1,505 @@
+{
+ "rounds": 3,
+ "sacrifice_threshold": 70,
+ "bagcheck": {
+  "mode": "beat_hide",
+  "time_limit": 8.0,
+  "hide_seconds_per_clue": 1.0,
+  "caught_suspicion": 50,
+  "note": "이장님이 짝·짝·짝 박자로 고개를 돌림. 주인공 쪽을 보는 순간 Space를 누르고 있으면 들킴(옮기던 단서 압수). 시간 끝나면 가방에 남은 취재 단서 압수. 의심은 한 번만 +50. 장부는 검사 대상 아님."
+ },
+ "order_note": "3일차 밤 토론. round 1(정·최) → meeting_ritual → round 2(박·한) → meeting_ritual → round 3(이장님) → 마지막 박수. 1·2일차 마무리 회의는 dialogue.json의 day_meeting_* 키를 씀.",
+ "statements": [
+  {
+   "id": "jeong",
+   "round": 1,
+   "speaker": "jeong",
+   "name": "정 씨",
+   "lines": [
+    "저는 7년째 광장에서 국밥집을 하고 있어요.",
+    "이 마을 사람들은 다 여기서 나고 자랐어요.",
+    "그러니 새로 온 사람은 금방 티가 나죠."
+   ],
+   "contradiction": 1,
+   "answer": "missing_list",
+   "press": {
+    "1": [
+     {
+      "speaker": "정 씨",
+      "portrait": "jeong",
+      "text": "그럼요, 다들… 그렇게 알고 있어요. (눈을 피한다)",
+      "type": "line"
+     }
+    ]
+   },
+   "press_default": [
+    {
+     "speaker": "정 씨",
+     "portrait": "jeong",
+     "text": "…그게 다예요.",
+     "type": "line"
+    }
+   ],
+   "rebuttal": [
+    {
+     "speaker": "나",
+     "portrait": "player",
+     "text": "반박! 이 명단에 아주머니 이름이 있어요. 7년 전 날짜로.",
+     "type": "line",
+     "fx": [
+      "big",
+      "camshake_strong",
+      "objection"
+     ]
+    }
+   ],
+   "confession": [
+    {
+     "speaker": "정 씨",
+     "portrait": "jeong",
+     "text": "…정 씨가 나 하나예요? 흔한 성이잖아요. (웃는다. 손이 떨린다)",
+     "type": "line"
+    },
+    {
+     "speaker": "나",
+     "portrait": "player",
+     "text": "이름 옆에 '배째로 떠내려옴'이라고 적혀 있어요.",
+     "type": "line"
+    },
+    {
+     "speaker": "정 씨",
+     "portrait": "jeong",
+     "text": "…",
+     "type": "line"
+    },
+    {
+     "speaker": "정 씨",
+     "portrait": "jeong",
+     "text": "그날 엔진이 꺼졌어요. 눈 떠 보니 이 마을이었고.",
+     "type": "line"
+    },
+    {
+     "speaker": "정 씨",
+     "portrait": "jeong",
+     "text": "다들 박수를 치길래 따라 쳤어요. 안 치면 어떻게 되는지 아무도 안 알려 줬거든요.",
+     "type": "line"
+    },
+    {
+     "speaker": "정 씨",
+     "portrait": "jeong",
+     "text": "7년을 그렇게 치니까, 여기서 태어났다고 말하는 게 더 편해졌어요.",
+     "type": "line"
+    },
+    {
+     "speaker": "정 씨",
+     "portrait": "jeong",
+     "text": "…오늘은, 그 말 안 할게요.",
+     "type": "line"
+    },
+    {
+     "speaker": "",
+     "portrait": null,
+     "text": "정 씨가 깨어났다",
+     "type": "system",
+     "fx": [
+      "awaken"
+     ]
+    }
+   ],
+   "awaken": "jeong"
+  },
+  {
+   "id": "choi",
+   "round": 1,
+   "speaker": "choi",
+   "name": "최 씨",
+   "lines": [
+    "난 어제도 해 지자마자 잤어.",
+    "어젯밤엔 아무도 우물가에 안 갔어.",
+    "우물가는 이장님 허락 없이 못 가는 곳이니까."
+   ],
+   "contradiction": 1,
+   "answer": "wet_shoes",
+   "press": {
+    "1": [
+     {
+      "speaker": "최 씨",
+      "portrait": "choi",
+      "text": "아무도라고 했잖아. 왜 자꾸 물어.",
+      "type": "line"
+     }
+    ]
+   },
+   "press_default": [
+    {
+     "speaker": "최 씨",
+     "portrait": "choi",
+     "text": "…그게 다예요.",
+     "type": "line"
+    }
+   ],
+   "rebuttal": [
+    {
+     "speaker": "나",
+     "portrait": "player",
+     "text": "반박! 아저씨 신발에 우물가 이끼가 붙어 있어요.",
+     "type": "line",
+     "fx": [
+      "big",
+      "camshake_strong",
+      "objection"
+     ]
+    }
+   ],
+   "confession": [
+    {
+     "speaker": "최 씨",
+     "portrait": "choi",
+     "text": "이끼야 아무 데나 있지.",
+     "type": "line"
+    },
+    {
+     "speaker": "나",
+     "portrait": "player",
+     "text": "그 명단, 날마다 새 이름이 적혀 있었어요. 누가 밤마다 우물에 간 거예요.",
+     "type": "line"
+    },
+    {
+     "speaker": "최 씨",
+     "portrait": "choi",
+     "text": "…이장님이 시킨 거야. 새로 온 사람 관리하라고.",
+     "type": "line"
+    },
+    {
+     "speaker": "나",
+     "portrait": "player",
+     "text": "이장님이 시킨 거면 왜 두레박 속에 숨겨요?",
+     "type": "line"
+    },
+    {
+     "speaker": "최 씨",
+     "portrait": "choi",
+     "text": "…",
+     "type": "line"
+    },
+    {
+     "speaker": "최 씨",
+     "portrait": "choi",
+     "text": "이름 적을 때마다, 혹시 우리 딸 이름이 있나 봤어.",
+     "type": "line"
+    },
+    {
+     "speaker": "최 씨",
+     "portrait": "choi",
+     "text": "10년 전에 딸 소식 안다는 사람 배를 탔다가 여기 내렸어. 그 뒤로는 박수 소리 나면 누구보다 먼저 쳤어. 그래야 여기 남아서 계속 찾을 수 있으니까.",
+     "type": "line"
+    },
+    {
+     "speaker": "최 씨",
+     "portrait": "choi",
+     "text": "…근데 10년 동안 그 이름은 한 번도 안 나왔어.",
+     "type": "line"
+    },
+    {
+     "speaker": "",
+     "portrait": null,
+     "text": "최 씨가 깨어났다",
+     "type": "system",
+     "fx": [
+      "awaken"
+     ]
+    }
+   ],
+   "awaken": "choi"
+  },
+  {
+   "id": "park",
+   "round": 2,
+   "speaker": "park",
+   "name": "박 씨",
+   "lines": [
+    "이장님의 박수가 이 섬을 지켜 주세요.",
+    "의식 때문에 사라진 사람은 없어요.",
+    "떠난 사람들은 다 취업해서 나간 거예요."
+   ],
+   "contradiction": 1,
+   "answer": "ledger",
+   "press": {
+    "2": [
+     {
+      "speaker": "박 씨",
+      "portrait": "park",
+      "text": "그럼요. 제 동기도… 취업해서 나갔어요.",
+      "type": "line"
+     }
+    ]
+   },
+   "press_default": [
+    {
+     "speaker": "박 씨",
+     "portrait": "park",
+     "text": "…그게 다예요.",
+     "type": "line"
+    }
+   ],
+   "rebuttal": [
+    {
+     "speaker": "나",
+     "portrait": "player",
+     "text": "반박! 장부에 사라진 사람들 물건이 있어요. ‘은색 손목시계, 이OO’.",
+     "type": "line",
+     "fx": [
+      "big",
+      "camshake_strong",
+      "objection"
+     ]
+    }
+   ],
+   "confession": [
+    {
+     "speaker": "박 씨",
+     "portrait": "park",
+     "text": "취업하면서 두고 간 거예요. 새 회사에서 새 시계 사 줬겠죠.",
+     "type": "line"
+    },
+    {
+     "speaker": "박 씨",
+     "portrait": "park",
+     "text": "이장님이 거짓말하실 리 없어요. 저를 구원해 주신 분이에요.",
+     "type": "line"
+    },
+    {
+     "speaker": "나",
+     "portrait": "player",
+     "text": "그 옆에 '800만 원'이라고 적혀 있어요. 취업한 사람 옆에 왜 돈이 적혀 있어요?",
+     "type": "line"
+    },
+    {
+     "speaker": "박 씨",
+     "portrait": "park",
+     "text": "…소개비. 소개비겠죠.",
+     "type": "line"
+    },
+    {
+     "speaker": "박 씨",
+     "portrait": "park",
+     "text": "(장부를 다시 본다) …'인도'.",
+     "type": "line"
+    },
+    {
+     "speaker": "박 씨",
+     "portrait": "park",
+     "text": "그 시계, 면접 붙으면 차고 가겠다고 같이 산 거예요. 그걸 두고 갈 리가 없어요.",
+     "type": "line"
+    },
+    {
+     "speaker": "박 씨",
+     "portrait": "park",
+     "text": "3년이에요. 3년을 이걸 믿어야 버틸 수 있었어요.",
+     "type": "line"
+    },
+    {
+     "speaker": "박 씨",
+     "portrait": "park",
+     "text": "…모르겠어요. 지금은 박수 칠 자신이 없어요.",
+     "type": "line"
+    },
+    {
+     "speaker": "",
+     "portrait": null,
+     "text": "박 씨가 깨어났다",
+     "type": "system",
+     "fx": [
+      "awaken"
+     ]
+    }
+   ],
+   "awaken": "park"
+  },
+  {
+   "id": "han",
+   "round": 2,
+   "speaker": "han",
+   "name": "한 씨",
+   "lines": [
+    "저는 창고만 지켜요. 아무것도 몰라요.",
+    "난 이 마을에서 태어났어요.",
+    "마을 밖에는… 한 번도 못 나가 봤어요."
+   ],
+   "contradiction": 1,
+   "answer": "diary",
+   "press": {
+    "2": [
+     {
+      "speaker": "한 씨",
+      "portrait": "han",
+      "text": "못 나간 게 아니라… 안 나간 거예요. 아니, 그러니까.",
+      "type": "line"
+     }
+    ]
+   },
+   "press_default": [
+    {
+     "speaker": "한 씨",
+     "portrait": "han",
+     "text": "…그게 다예요.",
+     "type": "line"
+    }
+   ],
+   "rebuttal": [
+    {
+     "speaker": "나",
+     "portrait": "player",
+     "text": "반박! 이 일기장, 당신 글씨죠? ‘집에 가고 싶다.’",
+     "type": "line",
+     "fx": [
+      "big",
+      "camshake_strong",
+      "objection"
+     ]
+    }
+   ],
+   "confession": [
+    {
+     "speaker": "한 씨",
+     "portrait": "han",
+     "text": "아니에요. 제 거 아니에요.",
+     "type": "line"
+    },
+    {
+     "speaker": "한 씨",
+     "portrait": "han",
+     "text": "(이장님 쪽을 본다) …진짜 아니에요.",
+     "type": "line"
+    },
+    {
+     "speaker": "나",
+     "portrait": "player",
+     "text": "첫 장 날짜가 3월 2일이에요. 명단에 한 씨가 온 날도 3월 2일이고요.",
+     "type": "line"
+    },
+    {
+     "speaker": "한 씨",
+     "portrait": "han",
+     "text": "…버렸는데. 기억 안 나게 하려고.",
+     "type": "line"
+    },
+    {
+     "speaker": "한 씨",
+     "portrait": "han",
+     "text": "1년 전에 숙식 제공 공고 보고 왔어요. 처음 한 달은 박수 소리 날 때마다 토할 것 같았어요.",
+     "type": "line"
+    },
+    {
+     "speaker": "한 씨",
+     "portrait": "han",
+     "text": "여기서 태어났다고 하면, 그 한 달이 없던 일이 되는 것 같았어요.",
+     "type": "line"
+    },
+    {
+     "speaker": "한 씨",
+     "portrait": "han",
+     "text": "…근데 저도 집에 가고 싶어요.",
+     "type": "line"
+    },
+    {
+     "speaker": "",
+     "portrait": null,
+     "text": "한 씨가 깨어났다",
+     "type": "system",
+     "fx": [
+      "awaken"
+     ]
+    }
+   ],
+   "awaken": "han"
+  },
+  {
+   "id": "chief",
+   "round": 3,
+   "speaker": "chief",
+   "name": "이장님",
+   "lines": [
+    "(웃음이 사라진다) 다들 어리석구나.",
+    "이 마을은 박수로 지켜져 왔다.",
+    "박수가 멈추면, 마을 모두가 죽는다."
+   ],
+   "contradiction": 2,
+   "answer": "ritual_order",
+   "press": {
+    "2": [
+     {
+      "speaker": "이장님",
+      "portrait": "chief",
+      "text": "그것이 의식의 법이다. 의심하지 마라.",
+      "type": "line"
+     }
+    ]
+   },
+   "press_default": [
+    {
+     "speaker": "이장님",
+     "portrait": "chief",
+     "text": "…허허.",
+     "type": "line"
+    }
+   ],
+   "rebuttal": [
+    {
+     "speaker": "나",
+     "portrait": "player",
+     "text": "반박! 작년 9월에 태풍이 와서 사흘 동안 박수가 멈췄어요. 이장님이 직접 적어 놨네요. ‘사망자 없음.’",
+     "type": "line",
+     "fx": [
+      "big",
+      "camshake_strong",
+      "objection"
+     ]
+    },
+    {
+     "speaker": "나",
+     "portrait": "player",
+     "text": "다들 그 사흘 기억나죠? 아무도 안 죽었어요.",
+     "type": "line"
+    },
+    {
+     "speaker": "",
+     "portrait": null,
+     "text": "(주민들이 서로를 본다. 박수 치던 손이 하나둘 멈춘다)",
+     "type": "narration"
+    }
+   ],
+   "confession": [
+    {
+     "speaker": "이장님",
+     "portrait": "chief",
+     "text": "…",
+     "type": "line"
+    },
+    {
+     "speaker": "이장님",
+     "portrait": "chief",
+     "text": "허허. 허허허. 그래서, 무엇이 달라지나?",
+     "type": "line"
+    },
+    {
+     "speaker": "이장님",
+     "portrait": "chief",
+     "text": "이 마을에서는, 내가 박수를 친다.",
+     "type": "line",
+     "fx": [
+      "big",
+      "slow"
+     ]
+    }
+   ],
+   "awaken": null,
+   "then": "final_clap",
+   "line_fx": {
+    "0": [
+     "vignette"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,1340 @@
+{
+ "intro_cut1": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(원룸, 밤. 노트북과 휴대폰 불빛만)",
+   "type": "narration"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "휴직 3주째. 쉬려고 낸 휴직인데, 쉬는 법을 모르겠다.",
+   "type": "thought"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(휴대폰 진동)",
+   "type": "narration"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "[문자] 고객님께 맞는 일자리가 있습니다. 섬 리조트 단기 근무, 숙식 제공, 월 400. 경력 무관.",
+   "type": "system"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "이런 문자, 요즘 많이 온다던데.",
+   "type": "thought"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "…근데 내가 지금 일 안 하는 건 어떻게 알았지.",
+   "type": "thought"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "기사 거리라도 되려나. (답장을 보낸다)",
+   "type": "thought"
+  }
+ ],
+ "intro_cut2": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(새벽 항구. 안개, 작은 배 한 척)",
+   "type": "narration"
+  },
+  {
+   "speaker": "???",
+   "portrait": null,
+   "text": "면접 보러 오신 분? 타세요. 금방 가요.",
+   "type": "line"
+  },
+  {
+   "speaker": "나",
+   "portrait": null,
+   "text": "면접을 섬에서 봐요?",
+   "type": "line"
+  },
+  {
+   "speaker": "???",
+   "portrait": null,
+   "text": "사장님이 직접 보세요. 거기 간 사람들 다 그렇게 취업했어요.",
+   "type": "line"
+  },
+  {
+   "speaker": "???",
+   "portrait": null,
+   "text": "멀미하시면 이거 드세요. (생수병을 건넨다)",
+   "type": "line"
+  }
+ ],
+ "intro_cut3": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(배 위. 화면 가장자리부터 흐려진다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "…이상하다. 왜 이렇게 졸리지.",
+   "type": "thought",
+   "fx": [
+    "shake",
+    "slow"
+   ]
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(생수병이 바닥에 굴러떨어진다. 파도 소리)",
+   "type": "narration"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(화면이 천천히 어두워진다)",
+   "type": "narration",
+   "fx": [
+    "vignette",
+    "fadeout"
+   ]
+  }
+ ],
+ "opening_black": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(파도 소리, 배 엔진 소리)",
+   "type": "narration"
+  },
+  {
+   "speaker": "???",
+   "portrait": null,
+   "text": "일자리 소개해 준다니까 순순히 따라오더라.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(발소리, 끌려가는 소리)",
+   "type": "narration"
+  },
+  {
+   "speaker": "???",
+   "portrait": null,
+   "text": "…이번엔 젊은 사람이네.",
+   "type": "line"
+  },
+  {
+   "speaker": "???",
+   "portrait": null,
+   "text": "이장님이 좋아하시겠어.",
+   "type": "line"
+  }
+ ],
+ "opening_wake": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(광장 옆 빈집, 아침. 바닥에서 눈을 뜬다. 손목에 묶였던 자국이 있다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "…여긴 어디지.",
+   "type": "thought"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(문이 열리고 정 씨가 국그릇을 들고 들어온다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "어머, 일어났네요! 다행이다.",
+   "type": "line"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "배고프죠? 일단 이거 먹어요. 우리 집 국밥은 마을에서 제일 맛있어.",
+   "type": "line"
+  },
+  {
+   "speaker": "나",
+   "portrait": null,
+   "text": "저… 제가 왜 여기 있는 거예요?",
+   "type": "line"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "(웃으며) 그건 차차 알게 될 거예요.",
+   "type": "line"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "아, 하나만 기억해요. 이게 제일 중요해.",
+   "type": "line"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "이 마을에서는 이장님이 박수를 쳐요.",
+   "type": "line",
+   "fx": [
+    "big",
+    "slow"
+   ]
+  },
+  {
+   "speaker": "나",
+   "portrait": null,
+   "text": "…네?",
+   "type": "line"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "이장님이 박수를 치면, 다 같이 그쪽을 보고 박수를 치면 돼요. 우리 박수는 울림이 되어 이장님께 올라가고, 이장님은 그 영력으로 이 섬을 지켜 주세요. 그것만 잘하면 아무 일도 없어요.",
+   "type": "line"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "…그것만 잘하면.",
+   "type": "line",
+   "fx": [
+    "slow",
+    "small"
+   ]
+  }
+ ],
+ "tutorial_before": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(정 씨를 따라 광장으로 나온다. 주민들이 평범하게 일하고 있다)",
+   "type": "narration"
+  }
+ ],
+ "tutorial_ritual_hint": [
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "(작게) 지금이에요. 저쪽을 보고, 박수.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "방향키로 이장님 집 쪽을 보고, Space를 누르세요.",
+   "type": "system"
+  }
+ ],
+ "tutorial_after": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "(멀리서, 웃으며) 오늘 울림이 좋네요.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(의식이 끝나고 주민들이 아무 일 없었다는 듯 일을 다시 한다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "잘했어요. 그렇게만 하면 돼요.",
+   "type": "line"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "우리가 박수로 울림을 바쳐야 이장님이 영력을 얻으세요. 그 영력으로 이 섬이 버티는 거예요. 그러니까 꼭 쳐요.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "이장님은 언제든 박수를 칩니다. 주민들의 시선을 잘 보세요.",
+   "type": "system"
+  }
+ ],
+ "explore_start": [
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "여기서 나가야 해. 일단 마을을 둘러보자.",
+   "type": "thought"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "목표: 마을을 둘러보고 단서를 찾기",
+   "type": "system"
+  }
+ ],
+ "jeong_first": [
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "국밥 더 줄까요? 여기선 배고프면 안 돼요. 박수 칠 힘이 있어야지.",
+   "type": "line"
+  }
+ ],
+ "jeong_again": [
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "이 마을 사람들은 다 여기서 나고 자랐어요. …그렇게 알고 있으면 편해요.",
+   "type": "line"
+  }
+ ],
+ "jeong_give_diary": [
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "이거… 창고 앞에서 주웠는데, 나 대신 좀 버려줄래요? 난 못 보겠어서.",
+   "type": "line"
+  }
+ ],
+ "choi_first": [
+  {
+   "speaker": "최 씨",
+   "portrait": "choi",
+   "text": "우물 근처엔 오래 있지 마. 이장님이 싫어하셔.",
+   "type": "line"
+  }
+ ],
+ "choi_again": [
+  {
+   "speaker": "최 씨",
+   "portrait": "choi",
+   "text": "…박수나 잘 쳐. 우리 울림이 이장님 영력이 되고, 그 영력으로 섬이 굴러간다잖아. 그게 다야.",
+   "type": "line"
+  }
+ ],
+ "choi_well_linger": [
+  {
+   "speaker": "최 씨",
+   "portrait": "choi",
+   "text": "뭘 찾는 거야. 거기엔 아무것도 없어.",
+   "type": "line"
+  }
+ ],
+ "park_first": [
+  {
+   "speaker": "박 씨",
+   "portrait": "park",
+   "text": "삼박구원회에선 박수 세 번이면 구원받아요. 밖에서 쓰레기 같던 제 인생도 여기서 구원받았어요. 감사한 일이죠.",
+   "type": "line"
+  }
+ ],
+ "park_again": [
+  {
+   "speaker": "박 씨",
+   "portrait": "park",
+   "text": "사라진 사람이요? 그런 건 없어요. 다들 좋은 데 취업해서 섬을 나갔을 뿐이에요.",
+   "type": "line"
+  }
+ ],
+ "park_altar": [
+  {
+   "speaker": "박 씨",
+   "portrait": "park",
+   "text": "함부로 손대지 마세요! …아니, 봐도 상관없어요. 어차피 아무것도 없으니까.",
+   "type": "line"
+  }
+ ],
+ "han_first": [
+  {
+   "speaker": "한 씨",
+   "portrait": "han",
+   "text": "어, 새로 왔어요? …아니, 아무것도 아니에요. 반가워요.",
+   "type": "line"
+  }
+ ],
+ "han_again": [
+  {
+   "speaker": "한 씨",
+   "portrait": "han",
+   "text": "난 이 마을에서 태어났어요. 진짜로요. 다른 데는 몰라요.",
+   "type": "line"
+  }
+ ],
+ "han_give_shoes": [
+  {
+   "speaker": "한 씨",
+   "portrait": "han",
+   "text": "이거요, 최 씨 아저씨 집 앞에서 주웠어요. 새벽마다 어딜 그렇게 다니시는지…",
+   "type": "line"
+  }
+ ],
+ "chief_talk": [
+  [
+   {
+    "speaker": "이장님",
+    "portrait": "chief",
+    "text": "어서 와요. 새로 온 분이죠. 섬 생활은 좀 어때요?",
+    "type": "line"
+   },
+   {
+    "speaker": "이장님",
+    "portrait": "chief",
+    "text": "다들 처음엔 불안해해요. 그래도 박수를 치다 보면 알게 돼요. 여기가 제일 편하다는 걸.",
+    "type": "line"
+   }
+  ],
+  [
+   {
+    "speaker": "이장님",
+    "portrait": "chief",
+    "text": "밖은 힘들죠. 일자리도 없고, 혼자 살고. 여기선 그런 걱정 안 해도 돼요.",
+    "type": "line"
+   },
+   {
+    "speaker": "이장님",
+    "portrait": "chief",
+    "text": "우리 울림이 있고, 제가 있으니까요.",
+    "type": "line"
+   }
+  ],
+  [
+   {
+    "speaker": "이장님",
+    "portrait": "chief",
+    "text": "자, 이제 가 봐요. 내일도 좋은 울림 기대할게요.",
+    "type": "line"
+   }
+  ]
+ ],
+ "chief_away": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "이장님이 광장으로 설교하러 나갔다. 지금이라면 이장님 집에 들어갈 수 있다.",
+   "type": "system"
+  }
+ ],
+ "chief_return": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "이장님이 돌아오고 있다.",
+   "type": "system"
+  }
+ ],
+ "clue_missing_list": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "「실종자 명단」을 손에 넣었다. 끌려온 사람들의 이름과 날짜가 빼곡히 적혀 있다. '정OO' 옆엔 '배째로 떠내려옴', '한OO' 옆엔 '3월 2일'. 최근 이름들 옆에는 '취업 성공'이라고 적혀 있다. 마지막 줄에 내 이름이 있다.",
+   "type": "system"
+  }
+ ],
+ "clue_ritual_order": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "「의식 기록부」를 손에 넣었다. 작년 9월 칸: ‘태풍으로 정전, 사흘간 의식 중단. 사망자 없음.’ 그 밑에 붉은 글씨로 ‘주민에게는 알리지 말 것.’",
+   "type": "system"
+  }
+ ],
+ "clue_ledger": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "「이장님의 장부」를 손에 넣었다. 의식 뒤에 사라진 사람마다 이름, 소지품, 넘긴 날짜, 배 이름, 받은 금액이 적혀 있다. '이OO / 은색 손목시계 / 11월 3일 인도 / 800만 원 / 보관함 7번.'",
+   "type": "system"
+  }
+ ],
+ "clue_wet_shoes": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "「젖은 신발」을 손에 넣었다. 밑창에 우물가의 이끼가 붙어 있다.",
+   "type": "system"
+  }
+ ],
+ "clue_diary": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "「찢어진 일기장」을 손에 넣었다. 첫 장: ‘3월 2일. 집에 가고 싶다. 박수 소리가 꿈에서도 들린다.’",
+   "type": "system"
+  }
+ ],
+ "clue_press_job_ad": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "「가짜 취업 공고」를 손에 넣었다. 내가 보고 온 바로 그 공고다. '섬 일자리, 숙식 제공, 경력 무관.'",
+   "type": "system"
+  }
+ ],
+ "clue_press_target_memo": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "「대상자 조건 메모」를 손에 넣었다. '백수, 취준생, 히키코모리, 혼자 사는 사람.' 내 이름 옆에 동그라미가 쳐져 있다.",
+   "type": "system"
+  }
+ ],
+ "clue_press_sale_record": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "「송금 기록」을 손에 넣었다. '취업 성공'이라고 적힌 사람마다 큰돈이 들어왔다.",
+   "type": "system"
+  }
+ ],
+ "clue_press_boat_log": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "「배 운항 일지」를 손에 넣었다. 누군가 '취업'한 날마다 배가 떴다. 돌아온 기록은 없다.",
+   "type": "system"
+  }
+ ],
+ "clue_press_chief_note": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "「교주의 수첩」을 손에 넣었다. '박수 소리를 들을 때만 살아 있는 것 같다.'",
+   "type": "system"
+  }
+ ],
+ "phone_locked": [
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "보관함이 수십 개다. 어느 건지 모르겠다.",
+   "type": "thought"
+  }
+ ],
+ "phone_open": [
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "장부에 적힌 7번. …이OO.",
+   "type": "thought"
+  }
+ ],
+ "clue_press_phone": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "「제물이 된 사람의 휴대폰」을 손에 넣었다. 전원을 켜니 보내지 못한 문자가 남아 있다. '취업 아니야. 사람들이 배에 실려. 누가 좀…' 사진첩에는 어두운 배 안, 묶인 손목들이 찍혀 있다.",
+   "type": "system"
+  }
+ ],
+ "ritual_chief_after": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "(멀리서) 오늘 울림이 좋네요.",
+   "type": "line"
+  }
+ ],
+ "ritual_fail_low": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(근처 주민 한 명이 박수를 치던 채로 고개만 천천히 돌린다)",
+   "type": "narration"
+  }
+ ],
+ "ritual_fail_mid": [
+  {
+   "speaker": "주민",
+   "portrait": null,
+   "text": "…방금, 안 쳤죠?",
+   "type": "line"
+  }
+ ],
+ "ritual_fail_high": [
+  {
+   "speaker": "주민들",
+   "portrait": null,
+   "text": "(동시에) 외지인.",
+   "type": "line",
+   "fx": [
+    "red",
+    "shake",
+    "vignette"
+   ]
+  }
+ ],
+ "ritual_offbeat": [
+  {
+   "speaker": "주민",
+   "portrait": null,
+   "text": "…? 왜 지금 박수를?",
+   "type": "line"
+  }
+ ],
+ "day_meeting_open": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(멀리서 종소리)",
+   "type": "narration",
+   "fx": [
+    "silence"
+   ]
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(화면이 어두워졌다가 대청으로)",
+   "type": "narration",
+   "fx": [
+    "fadeout",
+    "fadein"
+   ]
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(주민들이 대청에 둘러앉아 있다. 벽에는 웃는 이장님 초상화)",
+   "type": "narration"
+  }
+ ],
+ "day_review_good": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "오늘 울림이 좋네요. 한 사람도 박자를 놓치지 않았어요.",
+   "type": "line"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "덕분에 영력이 가득 찼습니다. 오늘 밤 바다는 잔잔할 거예요.",
+   "type": "line"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "…다 같이 저를 보고 쳐 주실 때, 저는 제가 참 좋아요.",
+   "type": "line"
+  }
+ ],
+ "day_review_bad": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "오늘은 울림이 조금 흐렸어요.",
+   "type": "line"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "누군가 박자를 놓쳤더군요. 영력이 한 칸 비었습니다.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(주민들이 서로 눈치를 본다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "괜찮아요. 내일 더 크게 치면 되니까요. (웃는다) …그렇죠?",
+   "type": "line",
+   "fx": [
+    "slow",
+    "vignette"
+   ]
+  }
+ ],
+ "day1_sacrifice": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "그리고 오늘도 좋은 소식이 있어요. 육지에서 일자리가 하나 났습니다.",
+   "type": "line"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "우리 섬에서 성실하게 박수 친 분께 가야겠지요.",
+   "type": "line"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "(주민 한 명을 가리키며) 형제님. 축하해요. 내일 새벽 배로 나가시면 됩니다.",
+   "type": "line"
+  },
+  {
+   "speaker": "박 씨",
+   "portrait": "park",
+   "text": "(제일 먼저, 크게 박수를 치며) 축하해요!",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(주민들이 따라 박수를 친다. 지목된 주민은 눈 감고 웃은 채 이장님을 따라 집 안쪽으로 들어간다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(최 씨가 박수를 치면서, 입술로 무언가를 조용히 되뇐다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "취업…? 이 밤에, 저 안쪽으로?",
+   "type": "thought"
+  }
+ ],
+ "day2_sacrifice": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "어제 나간 형제님, 잘 도착했다고 연락 왔어요. 벌써 일을 시작했답니다.",
+   "type": "line"
+  },
+  {
+   "speaker": "한 씨",
+   "portrait": "han",
+   "text": "(작게) …연락이요? 여긴 전화도 안 되는데.",
+   "type": "line"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "(한 씨를 바라보며 웃는다) 한 형제님, 방금 뭐라고 하셨죠?",
+   "type": "line",
+   "fx": [
+    "slow"
+   ]
+  },
+  {
+   "speaker": "한 씨",
+   "portrait": "han",
+   "text": "…아, 아니에요. 잘됐다고요.",
+   "type": "line"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "오늘도 좋은 소식이 있어요. (주민 한 명을 가리키며) 자매님. 축하해요. 내일 새벽 배로 나가시면 됩니다.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(주민들이 박수를 친다. 지목된 주민이 이장님을 따라 들어간다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "(박수를 치며, 주인공 쪽은 보지 않고) …잘됐네요.",
+   "type": "line"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "연락이 왔다고? 이 섬엔 전화도 안 터지는데.",
+   "type": "thought"
+  }
+ ],
+ "day_meeting_sacrifice_player": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "오늘 좋은 소식의 주인공은…",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(이장님이 천천히 손을 든다. 주민들의 고개가 손끝을 따라 돌아간다)",
+   "type": "narration",
+   "fx": [
+    "silence"
+   ]
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "(주인공을 가리키며) 당신이에요.",
+   "type": "line",
+   "fx": [
+    "big",
+    "zoom_player"
+   ]
+  }
+ ],
+ "day_meeting_close": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "자, 삼박으로 마치겠습니다.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "이장님을 보고 Space를 세 번.",
+   "type": "system"
+  }
+ ],
+ "day_meeting_close_after": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "내일도 저를 위해, 아니 우리 섬을 위해 박수를 쳐 주세요. 이만 들어가 쉬세요.",
+   "type": "line"
+  }
+ ],
+ "day2_morning": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(광장 옆 빈집에서 눈을 뜬다. 광장에 나가 보니 어제 지목된 주민이 일하던 자리가 비어 있다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "아무도 그 자리를 안 본다.",
+   "type": "thought"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "2일차",
+   "type": "system"
+  }
+ ],
+ "day3_morning": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(또 한 자리가 비어 있다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "오늘 안에 끝내야 해.",
+   "type": "thought"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "3일차. 오늘 밤, 마을 회의가 열립니다.",
+   "type": "system"
+  }
+ ],
+ "bagcheck_intro": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "자, 소지품부터 보겠습니다. 회의는 신성한 자리니까요. 불결한 것을 들고 들어올 순 없지요.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "이장님이 다른 사람을 볼 때 Space를 눌러 취재 단서를 숨기세요.",
+   "type": "system"
+  }
+ ],
+ "bagcheck_pass": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "깨끗하군요. 앉으세요.",
+   "type": "line"
+  }
+ ],
+ "bagcheck_caught": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "…이건 뭡니까?",
+   "type": "line",
+   "fx": [
+    "vignette"
+   ]
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "취재 단서를 빼앗겼다. 의심 +50",
+   "type": "system"
+  }
+ ],
+ "bagcheck_none": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(이장님이 가방을 훑어본다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "깨끗하군요. 앉으세요.",
+   "type": "line"
+  }
+ ],
+ "meeting_call": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(배경음이 끊기고, 멀리서 종소리)",
+   "type": "narration",
+   "fx": [
+    "silence"
+   ]
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "(마을 전체에) 마을 여러분. 오늘 밤, 회의를 열겠습니다.",
+   "type": "line"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "우리 마을에… 외지인이 섞여 있다고 하더군요.",
+   "type": "line",
+   "fx": [
+    "slow"
+   ]
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(주민들이 일제히 주인공 쪽을 본다. 한 박자 뒤, 다시 하던 일로)",
+   "type": "narration",
+   "fx": [
+    "zoom_player"
+   ]
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "…들킨 건가.",
+   "type": "thought"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "(지나가며, 작게) 회의 땐 말 한마디 한마디 조심해요. 거기선 박수가… 판결이에요.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "목표: 이장님 집으로 가기",
+   "type": "system"
+  }
+ ],
+ "hall_intro": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(주민 4명이 둘러앉아 있다. 벽에는 웃는 이장님 초상화)",
+   "type": "narration"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "자, 시작하지요. 각자 아는 것을 말해 보세요.",
+   "type": "line"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "거짓을 말하는 자가 곧 외지인입니다. 허허.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "발언을 듣고, 이상한 부분이 있으면 Z로 추궁하거나 X로 단서를 내미세요.",
+   "type": "system"
+  }
+ ],
+ "meeting_wrong": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "허허, 그게 무슨 상관이지?",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(주민들이 박수를 치던 채로 고개만 돌려 주인공을 본다)",
+   "type": "narration"
+  }
+ ],
+ "meeting_ritual": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "자, 회의 중에도 잊지 마세요. …짝.",
+   "type": "line"
+  }
+ ],
+ "final_start": [
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "(주인공을 가리키며) 외지인은 저자다.",
+   "type": "line"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "동의하는 자는, 박수를.",
+   "type": "line"
+  }
+ ],
+ "final_wave_shout": [
+  [],
+  [
+   {
+    "speaker": "이장님",
+    "portrait": "chief",
+    "text": "쳐라. 다들, 박수를 쳐라!",
+    "type": "line"
+   }
+  ],
+  [
+   {
+    "speaker": "이장님",
+    "portrait": "chief",
+    "text": "박수를… 쳐라. 왜, 왜 아무도…!",
+    "type": "line"
+   }
+  ]
+ ],
+ "final_break": [
+  [
+   {
+    "speaker": "정 씨",
+    "portrait": "jeong",
+    "text": "(작게) …이제 안 웃을래요.",
+    "type": "line"
+   }
+  ],
+  [
+   {
+    "speaker": "최 씨",
+    "portrait": "choi",
+    "text": "…미안하다, 딸아. 이번엔 안 친다.",
+    "type": "line"
+   }
+  ],
+  [
+   {
+    "speaker": "박 씨",
+    "portrait": "park",
+    "text": "3년 만에 처음으로 손이 가볍네요.",
+    "type": "line"
+   }
+  ]
+ ],
+ "final_han_clap": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(한 씨만 따라 박수를 친다. 아직 무서운 것이다)",
+   "type": "narration"
+  }
+ ],
+ "final_player_clap": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(내 박수 소리가 정적 속에 크게 울린다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "허허. 거봐라.",
+   "type": "line"
+  }
+ ],
+ "final_collapse": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(정적. 이장님 혼자 느릿하게) …짝.",
+   "type": "narration",
+   "fx": [
+    "small",
+    "slow"
+   ]
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(한참 뒤) ……짝.",
+   "type": "narration"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(이장님이 손을 내리고 그 자리에 주저앉는다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "…왜 안 쳐.",
+   "type": "line"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "날 보고 쳐야지. 다들, 날 보고…",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(아무도 대답하지 않는다. 주민들이 하나둘 일어나 대청 밖으로 나간다)",
+   "type": "narration"
+  }
+ ],
+ "ending_escape": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(새벽. 선착장. 배경음 없이 파도 소리만)",
+   "type": "narration"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(주민들이 광장에 흩어져 있다. 처음으로 모두 제각각 다른 곳을 본다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "이번엔 제 손으로 배를 몰고 나갈래요. 웃지 않고.",
+   "type": "line"
+  },
+  {
+   "speaker": "최 씨",
+   "portrait": "choi",
+   "text": "이 명단 들고 육지로 갈 거야. 우리 딸 찾아야지.",
+   "type": "line"
+  },
+  {
+   "speaker": "박 씨",
+   "portrait": "park",
+   "text": "(동기의 손목시계를 꼭 쥐고) …이거, 주인한테 돌려줄 거예요.",
+   "type": "line"
+  },
+  {
+   "speaker": "한 씨",
+   "portrait": "han",
+   "text": "집에 가면, 박수는 당분간 안 칠 거예요.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(배 위. 주인공이 섬을 돌아본다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(이장님 집 앞, 이장님이 혼자 단상에 앉아 있다. 손을 무릎에 올린 채)",
+   "type": "narration"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "다들 튀지 않으려고 따라 쳤던 박수였다.",
+   "type": "thought"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "이제는 손을 내려도 아무도 쳐다보지 않는다.",
+   "type": "thought"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "이 마을에서는, 이제 아무도 박수를 치지 않는다.",
+   "type": "narration",
+   "fx": [
+    "fadeout",
+    "slow"
+   ]
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "탈출 엔딩",
+   "type": "system"
+  }
+ ],
+ "ending_hidden": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(몇 주 뒤. 신문 1면)",
+   "type": "narration",
+   "fx": [
+    "fadein",
+    "zoom_headline"
+   ]
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "[기사] '박수 치면 구원' 섬마을 사이비, 취업 사기로 청년 데려가 인신매매",
+   "type": "system"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "섬에 남은 사람들 이름도, 팔려 간 사람들 이름도 전부 기사에 실었다.",
+   "type": "thought"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
+   "text": "기사가 나가고 사흘 뒤, 최 씨한테서 연락이 왔다. 명단에 있던 사람 하나를 찾았다고.",
+   "type": "thought"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "히든 엔딩: 폭로",
+   "type": "system"
+  }
+ ],
+ "ending_sacrifice": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(주민들의 박수가 일제히 주인공에게 쏟아진다) 짝. 짝. 짝. 짝. 짝.",
+   "type": "narration",
+   "fx": [
+    "camshake",
+    "zoom_player"
+   ]
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "축하합니다. 오늘 좋은 소식의 주인공은 당신이에요.",
+   "type": "line"
+  },
+  {
+   "speaker": "이장님",
+   "portrait": "chief",
+   "text": "육지에 일자리가 났어요. 내일 새벽 배로 나가시면 됩니다.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(검은 화면. 뒷문 열리는 소리, 파도 소리)",
+   "type": "narration",
+   "fx": [
+    "fadeout"
+   ]
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(어두운 배 안. 묶인 손목들 사이로 빨간 목도리가 보인다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(장부가 한 장 넘어간다) '이름 없음 / 빨간 목도리 / 12월 ○일 인도 / 보관함 8번'",
+   "type": "narration"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(다음 날 아침, 광장 옆 빈집. 정 씨가 새로 끌려온 사람한테 국그릇을 내민다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "어제 있던 분이요? 육지에 취업해서 나갔어요. 잘됐죠.",
+   "type": "line"
+  },
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "아, 하나만 기억해요. 이 마을에서는 이장님이 박수를 쳐요.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "제물 엔딩: 취업 성공",
+   "type": "system"
+  }
+ ],
+ "gameover": [
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "(주민 전원이 박수를 멈추고, 동시에 주인공을 본다)",
+   "type": "narration"
+  },
+  {
+   "speaker": "주민들",
+   "portrait": null,
+   "text": "외지인.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "붙잡혔다…",
+   "type": "system",
+   "fx": [
+    "fadeout",
+    "red"
+   ]
+  }
+ ]
+}
