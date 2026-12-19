@@ -44,20 +44,22 @@ public class MapTransitionManager : MonoBehaviour
             return;
         }
 
-        if (GameState.I.InputLocked || GameState.I.InDialogue)
-        {
-            return;
-        }
+    // 이벤트에서 출입문 전환이 실제로 시작됐는지 확인할 수 있게 한다.
+    public bool TryMoveTo(PlayerController player, GameObject destinationArea, Vector2 destinationPosition, Transform spawnPoint)
+    {
+        if (isTransitioning || player == null || destinationArea == null || !isActiveAndEnabled)
+            return false;
+
+        if (GameState.I == null || GameState.I.InputLocked || GameState.I.InDialogue)
+            return false;
 
         if (RitualManager.I != null && RitualManager.I.IsActive)
-        {
-            return;
-        }
+            return false;
 
         if (destinationArea != currentArea && spawnPoint == null)
         {
             Debug.LogWarning("SpawnPoint를 설정해주세요.");
-            return;
+            return false;
         }
 
         StartCoroutine(TransitionRoutine(player, destinationArea, destinationPosition, spawnPoint, onBlack));
