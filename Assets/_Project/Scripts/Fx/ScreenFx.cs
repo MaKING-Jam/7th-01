@@ -1,14 +1,18 @@
 // 화면 효과(코더 B 담당) 공용 창구. 씬에 둘 필요 없음 (처음 호출할 때 자동 생성, 씬 바뀌어도 유지).
-// 사용: ScreenFx.CamShake(ScreenFx.Shake.Weak);
-// v4 "대사 fx 연출 함수"(camshake·fadeout 등)도 여기에 이어서 붙일 예정.
+// 사용: ScreenFx.CamShake(ScreenFx.Shake.Weak);  ScreenFx.Fade(true);  ScreenFx.Zoom(true);
+// 대사 fx(camshake·fadeout 등)는 DialogueFxBridge가 대신 불러 줌 → A는 따로 부를 필요 없음.
 
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 /// <summary>
-/// 카메라 흔들림 같은 화면 효과.
-/// 카메라 위치를 '그리는 순간에만' 살짝 옮겼다가 되돌림 → A의 카메라 따라가기 코드와 안 싸움.
+/// 카메라 흔들림·암전·확대 같은 화면 효과.
+/// - 흔들림: 카메라 위치를 '그리는 순간에만' 살짝 옮겼다가 되돌림 → A의 카메라 따라가기 코드와 안 싸움
+/// - 암전: 화면 전체 검은 판. HUD·대화창보다 아래(Sort Order -1)라 글자는 그대로 보임
+/// - 확대: Pixel Perfect Camera 기준 해상도를 반으로 → 도트가 안 깨지는 2배 확대
 /// </summary>
 public class ScreenFx : MonoBehaviour
 {
@@ -18,10 +22,23 @@ public class ScreenFx : MonoBehaviour
 
     static ScreenFx inst;
 
+    // 흔들림
     Vector3 offset;          // 지금 프레임에 줄 흔들림
     Vector3 applied;         // 실제로 카메라에 더해 둔 값 (그리기 끝나면 빼려고 기억)
     Camera appliedCam;
     Coroutine shakeRoutine;
+
+    // 암전
+    Image fadeImage;
+    Coroutine fadeRoutine;
+
+    // 확대
+    // Pixel Perfect Camera는 Unity·URP 버전마다 네임스페이스가 달라서 이름으로 찾고 값은 리플렉션으로 바꿈
+    Component zoomedPpc;
+    int baseRefX, baseRefY;
+
+    /// <summary>지금 2배 확대 중인지.</summary>
+    public static bool IsZoomed => inst != null && inst.zoomedPpc != null;
 
     static ScreenFx Inst
     {
@@ -36,6 +53,8 @@ public class ScreenFx : MonoBehaviour
             return inst;
         }
     }
+
+    // ── 흔들림 ─────────────────────────────────────────────
 
     /// <summary>카메라 흔들림. 대사 fx camshake / camshake_strong, 마지막 박수 웨이브에서 사용.</summary>
     public static void CamShake(Shake power, float duration = 0.2f)
@@ -60,16 +79,128 @@ public class ScreenFx : MonoBehaviour
         shakeRoutine = null;
     }
 
+    // ── 암전 ───────────────────────────────────────────────
+
+    /// <summary>
+    /// 화면을 검게(toBlack = true) 또는 다시 밝게. 대사 fx fadeout / fadein, 엔딩에서 사용.
+    /// 씬이 바뀌면 자동으로 밝아짐 (게임오버 → 체크포인트 다시 불러올 때 검은 화면이 남지 않게).
+    /// </summary>
+    public static void Fade(bool toBlack, float duration = 0.5f)
+    {
+        var fx = Inst;
+        fx.EnsureFadeImage();
+        if (fx.fadeRoutine != null) fx.StopCoroutine(fx.fadeRoutine);
+        fx.fadeRoutine = fx.StartCoroutine(fx.FadeRoutine(toBlack ? 1f : 0f, duration));
+    }
+
+    IEnumerator FadeRoutine(float target, float duration)
+    {
+        float start = fadeImage.color.a;
+        float t = 0f;
+        while (t < duration)
+        {
+            t += Time.unscaledDeltaTime;
+            SetFadeAlpha(Mathf.Lerp(start, target, t / duration));
+            yield return null;
+        }
+        SetFadeAlpha(target);
+        fadeRoutine = null;
+    }
+
+    void SetFadeAlpha(float a)
+    {
+        fadeImage.color = new Color(0f, 0f, 0f, a);
+        fadeImage.enabled = a > 0f;   // 다 밝아지면 꺼서 클릭을 막지 않게
+    }
+
+    void EnsureFadeImage()
+    {
+        if (fadeImage != null) return;
+
+        // 프리팹 없이 코드로 만듦 (씬마다 배치할 필요 없게)
+        var canvasGo = new GameObject("FadeCanvas");
+        canvasGo.transform.SetParent(transform, false);
+        var canvas = canvasGo.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = -1;   // HUD(0)·대화창·게임오버(10)보다 아래 → 검은 화면 위에 글자가 보임
+
+        var imgGo = new GameObject("Fade");
+        imgGo.transform.SetParent(canvasGo.transform, false);
+        fadeImage = imgGo.AddComponent<Image>();
+        fadeImage.raycastTarget = false;
+        var rt = fadeImage.rectTransform;
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+        SetFadeAlpha(0f);
+    }
+
+    // ── 확대 ───────────────────────────────────────────────
+
+    /// <summary>
+    /// 2배 확대 켜고 끄기. 대사 fx zoom_player / zoom_headline.
+    /// 카메라가 이미 주인공을 따라가고 있어서 확대하면 주인공 중심이 됨.
+    /// </summary>
+    public static void Zoom(bool on)
+    {
+        var fx = Inst;
+        if (on)
+        {
+            if (fx.zoomedPpc != null) return;
+            var cam = Camera.main;
+            var ppc = cam != null ? cam.GetComponent("PixelPerfectCamera") : null;
+            if (ppc == null) { Debug.LogWarning("[ScreenFx] Pixel Perfect Camera 없음 → 확대 건너뜀"); return; }
+
+            fx.zoomedPpc = ppc;
+            fx.baseRefX = GetRef(ppc, "refResolutionX");
+            fx.baseRefY = GetRef(ppc, "refResolutionY");
+            SetRef(ppc, "refResolutionX", fx.baseRefX / 2);   // 480×270 → 240×135 = 정확히 2배
+            SetRef(ppc, "refResolutionY", fx.baseRefY / 2);
+        }
+        else
+        {
+            if (fx.zoomedPpc == null) return;
+            SetRef(fx.zoomedPpc, "refResolutionX", fx.baseRefX);
+            SetRef(fx.zoomedPpc, "refResolutionY", fx.baseRefY);
+            fx.zoomedPpc = null;
+        }
+    }
+
+    static int GetRef(Component c, string prop)
+    {
+        var p = c.GetType().GetProperty(prop);
+        return p != null ? (int)p.GetValue(c) : 0;
+    }
+
+    static void SetRef(Component c, string prop, int v)
+    {
+        var p = c.GetType().GetProperty(prop);
+        if (p != null && p.CanWrite) p.SetValue(c, v);
+        else Debug.LogWarning($"[ScreenFx] PixelPerfectCamera.{prop} 를 못 바꿈 → 확대 건너뜀");
+    }
+
+    // ── 공통 ───────────────────────────────────────────────
+
     void OnEnable()
     {
         RenderPipelineManager.beginCameraRendering += OnBegin;
         RenderPipelineManager.endCameraRendering += OnEnd;
+        SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
     void OnDisable()
     {
         RenderPipelineManager.beginCameraRendering -= OnBegin;
         RenderPipelineManager.endCameraRendering -= OnEnd;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+    }
+
+    void OnSceneLoaded(Scene s, LoadSceneMode mode)
+    {
+        // 새 씬은 밝게, 확대 없이 시작 (카메라도 새것이라 확대 기록은 버림)
+        if (fadeRoutine != null) { StopCoroutine(fadeRoutine); fadeRoutine = null; }
+        if (fadeImage != null) SetFadeAlpha(0f);
+        zoomedPpc = null;
     }
 
     void OnBegin(ScriptableRenderContext ctx, Camera cam)
