@@ -34,6 +34,13 @@ public class DayManager : MonoBehaviour
     public float DaySeconds => daySeconds;
 
     private bool dayEnded;
+    private float chiefDepartureNotBefore;
+
+    // 집에서 플레이어를 내보내는 연출과 이장님 정기 외출을 구분한다.
+    public void DeferChiefDeparture(float seconds)
+    {
+        chiefDepartureNotBefore = Mathf.Max(chiefDepartureNotBefore, Time.unscaledTime + Mathf.Max(0f, seconds));
+    }
 
     private void Awake()
     {
@@ -100,6 +107,10 @@ public class DayManager : MonoBehaviour
         if (!useChiefAway) return;
 
         bool shouldBeAway = gs.TimeLeft <= chiefAwayFrom && gs.TimeLeft > chiefAwayUntil;
+        // 대화의 시간 차감으로 120초를 넘겨도 대화/맵 전환 도중 부재를 시작하지 않는다.
+        // 이미 부재 중인 경우 60초 복귀 판정은 이전과 동일하다.
+        if (shouldBeAway && !gs.ChiefAway &&
+            (gs.InDialogue || gs.InputLocked || Time.unscaledTime < chiefDepartureNotBefore)) return;
         if (shouldBeAway != gs.ChiefAway) SetChiefAway(gs, shouldBeAway);
     }
 

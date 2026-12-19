@@ -14,6 +14,7 @@ public sealed class ChiefMovement : MonoBehaviour
     private const float ArrivalEpsilon = 0.001f;
     private const int HouseTalkGroups = 3;
     private const float HouseTalkPenaltySeconds = 15f;
+    private const float PostEjectionStaySeconds = 3f;
 
     [Header("맵 루트 기준 월드 단위 오프셋 (맵 이동과 함께 보정)")]
     [SerializeField] private Vector2 homeOffset = new Vector2(0f, 2f);
@@ -71,6 +72,10 @@ public sealed class ChiefMovement : MonoBehaviour
     private int houseTalkCompleted;
     private bool houseTalkPlaying;
     private int houseEncounterVersion;
+    private bool houseEjectPending;
+    private float holdHomeUntil;
+    private MapTransitionPoint homeExit;
+    private PlayerController player;
 
     // 씬 파일을 수정하지 않고 Village가 로드될 때 프리팹을 생성한다.
     // 이미 올바르게 설정된 수동 배치가 있으면 중복 생성하지 않는다.
@@ -133,6 +138,16 @@ public sealed class ChiefMovement : MonoBehaviour
             return;
         }
 
+        // 대청의 기존 출입문 설정을 가져온다. 방이 비활성화되어 있어도 검색 가능.
+        foreach (var door in homeArea.GetComponentsInChildren<MapTransitionPoint>(true))
+        {
+            if (door.name == "To_ChiefHouseOut" && door.DestinationArea == outsideArea && door.HasSpawnPoint)
+            {
+                homeExit = door;
+                break;
+            }
+        }
+
         // 기존 원본은 발 중앙 피벗. 실제 임포트된 pivot 값에 맞춰 발 충돌체를 보정한다.
         float feetY = -downFrames[0].pivot.y / downFrames[0].pixelsPerUnit;
         solidCollider.offset = new Vector2(0f, feetY + 0.2f);
@@ -179,6 +194,7 @@ public sealed class ChiefMovement : MonoBehaviour
         {
             observedDay = gs.Day;
             ResetHouseEncounter();
+            holdHomeUntil = 0f;
             SetHome();
         }
 
@@ -190,7 +206,9 @@ public sealed class ChiefMovement : MonoBehaviour
 
         if (ritualActive || gs.InDialogue || gs.InputLocked) return;
 
-        ApplySchedule(gs.ChiefAway);
+        // 마지막 대사 뒤 플레이어가 나가는 것이 우선. 정기 외출은 잠시 뒤 재개.
+        if (phase != Phase.Home || (!houseEjectPending && Time.unscaledTime >= holdHomeUntil))
+            ApplySchedule(gs.ChiefAway);
         RefreshVisibility();
 
         if (phase == Phase.GoingOut || phase == Phase.Returning)
@@ -210,8 +228,14 @@ public sealed class ChiefMovement : MonoBehaviour
         // ChiefAway가 60초에 false가 되어도, 이동을 끝낸 Phase.Home일 때만 시작한다.
         if (!BothInChiefHouse())
         {
-            if (houseTalkCompleted != 0 || houseTalkPlaying)
+            if (houseTalkCompleted != 0 || houseTalkPlaying || houseEjectPending)
                 ResetHouseEncounter();
+            return;
+        }
+
+        if (houseEjectPending)
+        {
+            TryEjectPlayer(gs);
             return;
         }
 
@@ -260,6 +284,18 @@ public sealed class ChiefMovement : MonoBehaviour
             gs.ConsumeTime(HouseTalkPenaltySeconds);
             Debug.Log($"[Chief] 집 안 대화 {houseTalkCompleted}/{HouseTalkGroups} 완료 (-15초)");
 
+            if (houseTalkCompleted == HouseTalkGroups)
+            {
+                // 세 번째 대사의 "이제 가 봐요" 직후 플레이어만 집 밖으로 내보낸다.
+                // 새 대화/정기 외출보다 먼저 기존 문 전환을 시작한다.
+                if (gs.TimeLeft > 0f)
+                {
+                    houseEjectPending = true;
+                    TryEjectPlayer(gs);
+                }
+                return;
+            }
+
             // 빈 프레임 없이 바로 다음 묶음을 시작하여 3회가 끝날 때까지
             // 플레이어가 이동·조사할 틈이 없게 한다. 하루가 끝나면 정상 종료한다.
             TryStartHouseTalk(gs, dialogue);
@@ -268,11 +304,37 @@ public sealed class ChiefMovement : MonoBehaviour
         if (!started) houseTalkPlaying = false;
     }
 
+    private void TryEjectPlayer(GameState gs)
+    {
+        if (!houseEjectPending || gs == null || gs.TimeLeft <= 0f || !BothInChiefHouse())
+            return;
+        if (gs.InputLocked || gs.InDialogue || ritualActive ||
+            (RitualManager.I != null && RitualManager.I.IsActive))
+            return;
+
+        if (player == null) player = FindObjectOfType<PlayerController>();
+        if (homeExit == null || homeExit.DestinationArea != outsideArea || !homeExit.HasSpawnPoint || player == null)
+        {
+            // 씬 설정이 바뀌었을 때도 플레이어가 직접 나갈 수 있도록 실패를 해제.
+            Debug.LogWarning("[Chief] 집 퇴장에 사용할 기존 출입문/플레이어를 찾지 못했습니다.");
+            houseEjectPending = false;
+            return;
+        }
+
+        // 기존 대청 출입문은 비활성화된 서재/뒷방에서도 같은 바깥 목적지로 이동한다.
+        if (!homeExit.TryMovePlayer(player)) return;
+        houseEjectPending = false;
+        holdHomeUntil = Time.unscaledTime + PostEjectionStaySeconds;
+        DayManager.I?.DeferChiefDeparture(PostEjectionStaySeconds);
+        Debug.Log("[Chief] 세 번째 대화 후 플레이어를 집 밖으로 퇴장시켰습니다.");
+    }
+
     private void ResetHouseEncounter()
     {
         houseEncounterVersion++;
         houseTalkCompleted = 0;
         houseTalkPlaying = false;
+        houseEjectPending = false;
     }
 
     private void ApplySchedule(bool away)
