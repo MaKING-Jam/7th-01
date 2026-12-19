@@ -16,7 +16,7 @@ using UnityEngine.UI;
 /// </summary>
 public static class FinalClapPrefabBuilder
 {
-    const string PrefabPath = "Assets/_Project/Prefabs/FinalClap.prefab";
+    const string PrefabPath = "Assets/_Project/Resources/FinalClap.prefab";   // Resources: 씬 배치 없이 StartFinal()이 불러옴
     const string UiPath = "Assets/_Project/Art/UI/";
     const string MapPath = "Assets/_Project/Art/Map";
     const string FontPath = "Assets/_Project/Fonts/Galmuri11 Condensed SDF.asset";

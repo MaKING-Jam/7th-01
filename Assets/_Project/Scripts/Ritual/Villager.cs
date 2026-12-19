@@ -289,6 +289,9 @@ public class Villager : MonoBehaviour
 
         // 회의장(Hall)에선 자리에 앉아 있어야 해서 코드로 막음 → A가 씬에서 따로 설정할 필요 없음
         if (SceneManager.GetActiveScene().name == "Hall") return false;
+        // 회의는 Village 안 대청에서 진행 → 회의·마지막 박수 중엔 마을 주민도 멈춤
+        if (DayMeetingController.I != null && DayMeetingController.I.IsRunning) return false;
+        if (FinalClapController.I != null && FinalClapController.I.IsRunning) return false;
 
         var gs = GameState.I;
         if (gs != null && (gs.InDialogue || gs.InputLocked)) return false;

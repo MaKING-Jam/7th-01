@@ -1,10 +1,12 @@
 // 프리팹: Prefabs/FinalClap.prefab (자기 Canvas + 「이장님의 박수」 게이지 UI) → A가 Hall 씬에 배치.
-// 시작: 이장님 발언이 끝나면(meeting.json chief.then == "final_clap", 반박 못 해도) A가
-//       FinalClapController.I?.Begin();
-// 디버그: Shift+3 → 바로 마지막 박수 (Hall 씬에서만 동작)
+// 회의는 Village 씬 안 대청(ChiefHall)에서 진행 → 프리팹은 Resources/FinalClap.prefab에서 알아서 불러옴 (씬 배치 불필요).
+// 시작: 3일차 이장님 발언이 끝나면(meeting.json chief.then == "final_clap", 반박 못 해도)
+//       FinalClapController.StartFinal();
+// 디버그: Shift+3 (DebugKeys) → 바로 마지막 박수. 대청 주민(MeetingActors)이 보이는 상태에서 눌러야 연출이 다 보임
 
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -19,7 +21,24 @@ using TMPro;
 /// </summary>
 public class FinalClapController : MonoBehaviour
 {
-    /// <summary>현재 Hall 씬의 마지막 박수. A가 Begin() 부를 때 사용.</summary>
+    /// <summary>
+    /// 마지막 박수 시작 (어디서 불러도 됨). 씬에 없으면 Resources/FinalClap 프리팹을 하나 만들어서 시작.
+    /// 이미 진행 중이면 무시.
+    /// </summary>
+    public static void StartFinal()
+    {
+        var fc = I;
+        if (fc == null)
+        {
+            var prefab = Resources.Load<FinalClapController>("FinalClap");
+            if (prefab == null) { Debug.LogError("[FinalClap] Resources/FinalClap 프리팹 없음"); return; }
+            fc = Instantiate(prefab);
+            fc.name = "[FinalClap]";
+        }
+        fc.Begin();
+    }
+
+    /// <summary>지금 있는 마지막 박수 (없으면 null). 시작은 StartFinal() 사용.</summary>
     public static FinalClapController I { get; private set; }
 
     /// <summary>게이지가 0이 돼 무너지는 순간. v4 "무너지는 이장님 뒤 주민 퇴장"이 듣고 처리.</summary>
@@ -39,12 +58,12 @@ public class FinalClapController : MonoBehaviour
     [SerializeField] private TMP_Text shoutText;         // 화면 가운데 "짝!" 글자
 
     [Header("대청 금 가는 연출 (끝날 때 한 번)")]
-    [SerializeField] private SpriteRenderer hallRenderer; // Hall 씬 배경 SpriteRenderer (A 씬 오브젝트라 배치 후 연결)
+    [SerializeField] private SpriteRenderer hallRenderer; // 대청 배경. 비우면 씬의 "ChiefHall/ChiefHall"을 찾아 씀
     [SerializeField] private Sprite[] crackFrames;        // Map_Hall_event_00 ~ _12
     [SerializeField] private float crackFps = 7f;
 
     [Header("무너진 뒤 주민 퇴장")]
-    [SerializeField] private Transform exitPoint;          // 대청 출구. 비우면 씬의 "HallExit" 오브젝트, 그것도 없으면 화면 아래로
+    [SerializeField] private Transform exitPoint;          // 대청 출구. 비우면 씬의 "MeetingExit"(A의 회의 출구), 그것도 없으면 화면 아래로
     [SerializeField] private Vector2 exitStagger = new Vector2(0f, 1.5f);   // 한 명씩 엇갈려 일어나게
     [SerializeField] private float exitMaxWait = 6f;       // 이 시간이 지나면 다 못 나가도 엔딩으로
 
@@ -71,7 +90,7 @@ public class FinalClapController : MonoBehaviour
     int gauge;
     int breakCount;
     bool followShown;     // final_han_clap 대사는 처음 한 번만
-    Villager[] villagers;
+    List<MeetingActor> villagers = new List<MeetingActor>();   // 대청 주민 (HallCrowd가 관리)
     Transform chief;
     PlayerController player;
     Color shoutBaseColor;
@@ -96,20 +115,23 @@ public class FinalClapController : MonoBehaviour
         if (I == this) I = null;
     }
 
-    private void Start()
+    /// <summary>씬에서 대청 주민·이장님·플레이어·배경을 찾음 → A 씬 오브젝트를 인스펙터로 연결할 필요 없음.</summary>
+    private void FindSceneObjects()
     {
-        // 씬에서 자동으로 찾음 → A 씬의 오브젝트를 인스펙터로 연결할 필요 없음
-        villagers = FindObjectsOfType<Villager>();
+        villagers = HallCrowd.I != null ? HallCrowd.I.Present() : new List<MeetingActor>();
         player = FindObjectOfType<PlayerController>();
-        foreach (var m in FindObjectsOfType<LandmarkMarker>())
-            if (m.Landmark == Landmark.ChiefHouse) chief = m.transform;   // Hall에선 이장님 자리 마커
-    }
 
-    private void Update()
-    {
-        // 디버그: Shift+3 → 마지막 박수로
-        bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-        if (shift && Input.GetKeyDown(KeyCode.Alpha3)) Begin();
+        // 이장님: 회의 중 대청의 이장님 → 없으면 장소 마커
+        chief = DayMeetingController.I != null ? DayMeetingController.I.MeetingChief : null;
+        if (chief == null)
+            foreach (var m in FindObjectsOfType<LandmarkMarker>())
+                if (m.Landmark == Landmark.ChiefHouse) chief = m.transform;
+
+        if (hallRenderer == null)
+        {
+            var hall = GameObject.Find("ChiefHall/ChiefHall");
+            if (hall != null) hallRenderer = hall.GetComponent<SpriteRenderer>();
+        }
     }
 
     /// <summary>마지막 박수 시작. 이미 진행 중이면 무시.</summary>
@@ -124,8 +146,9 @@ public class FinalClapController : MonoBehaviour
     private IEnumerator Run()
     {
         IsRunning = true;
-        // 회의 중 빠진 주민(빈 방석)이 있으니 시작할 때 다시 찾음
-        villagers = FindObjectsOfType<Villager>();
+        // 회의 중 빠진 주민(빈 방석)이 있으니 시작할 때 찾음
+        FindSceneObjects();
+        Debug.Log($"[FinalClap] 시작: 대청 주민 {villagers.Count}명, 이장님 {(chief != null ? chief.name : "없음")}");
         gauge = MaxGauge;
         breakCount = 0;
         followShown = false;
@@ -240,7 +263,7 @@ public class FinalClapController : MonoBehaviour
 
         if (order >= 0)
         {
-            Villager v = FindVillager(VillagerOrder[order]);
+            MeetingActor v = FindVillager(VillagerOrder[order]);
             if (v != null && chief != null) v.LookAwayFrom(chief.position);
             TurnAwayExtras(breakCount - 1);   // v5: 깨어난 일반 주민 2명도 같이 등 돌림
 
@@ -272,7 +295,7 @@ public class FinalClapController : MonoBehaviour
     private int FollowerClap()
     {
         int order = FirstNotAwakened();
-        Villager v = order >= 0 ? FindVillager(VillagerOrder[order]) : null;
+        MeetingActor v = order >= 0 ? FindVillager(VillagerOrder[order]) : null;
         if (v != null) v.PlayClapOnce();
 
         // 못 깨운 일반 주민들도 같이 따라 침
@@ -353,7 +376,7 @@ public class FinalClapController : MonoBehaviour
     {
         if (exitPoint != null) return exitPoint.position;
 
-        var named = GameObject.Find("HallExit");
+        var named = GameObject.Find("MeetingExit") ?? GameObject.Find("HallExit");
         if (named != null) return named.transform.position;
 
         // 출구가 없으면 화면 아래 밖으로 (화면 높이 270px = 16.875칸, 반 + 여유)
@@ -501,11 +524,11 @@ public class FinalClapController : MonoBehaviour
         return false;
     }
 
-    private Villager FindVillager(string id)
+    private MeetingActor FindVillager(string id)
     {
         if (villagers == null) return null;
         foreach (var v in villagers)
-            if (v != null && v.VillagerId == id) return v;
+            if (v != null && v.Id == id) return v;
         return null;
     }
 }
