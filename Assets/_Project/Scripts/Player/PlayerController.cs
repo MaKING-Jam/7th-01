@@ -1,23 +1,23 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 using UnityEngine.UIElements;
 
 [DefaultExecutionOrder(-50)]
-[RequireComponent(typeof(Rigidbody2D))] //ÇÊ¼ö ÄÄÆ÷³ÍÆ®
+[RequireComponent(typeof(Rigidbody2D))] //í•„ìˆ˜ ì»´í¬ë„ŒíŠ¸
 public class PlayerController : MonoBehaviour
 {
     [SerializeField] private float moveSpeed = 3.75f;
-    [SerializeField] private float holdThreshold = 0.3f; //¹æÇâÅ° Âª°Ô ´©¸£´Â °Í°ú ±æ°Ô ´©¸£´Â °Í ±¸ºĞ ±âÁØ ½Ã°£
+    [SerializeField] private float holdThreshold = 0.3f; //ë°©í–¥í‚¤ ì§§ê²Œ ëˆ„ë¥´ëŠ” ê²ƒê³¼ ê¸¸ê²Œ ëˆ„ë¥´ëŠ” ê²ƒ êµ¬ë¶„ ê¸°ì¤€ ì‹œê°„
 
     private Rigidbody2D rb;
-    private Vector2 moveDirection; //ÀÌµ¿ ¹æÇâ
-    private Vector2 lastPosition; //ÀÌÀü ÇÁ·¹ÀÓÀÇ ÇÃ·¹ÀÌ¾î À§Ä¡
+    private Vector2 moveDirection; //ì´ë™ ë°©í–¥
+    private Vector2 lastPosition; //ì´ì „ í”„ë ˆì„ì˜ í”Œë ˆì´ì–´ ìœ„ì¹˜
 
-    private bool ritualActive; //¹Ú¼ö ÀÇ½Ä ¿©ºÎ
-    private bool wasHeld; //Á÷Àü±îÁö ¹æÇâÅ°¸¦ ´©¸£°í ÀÖ¾ú´ÂÁö ¿©ºÎ
-    private Dir heldDirection; //ÇöÀç ´©¸¥ ¹æÇâÅ°
-    private float heldSince; //¹æÇâÅ°¸¦ ´©¸£±â ½ÃÀÛÇÑ ½Ã°£
+    private bool ritualActive; //ë°•ìˆ˜ ì˜ì‹ ì—¬ë¶€
+    private bool wasHeld; //ì§ì „ê¹Œì§€ ë°©í–¥í‚¤ë¥¼ ëˆ„ë¥´ê³  ìˆì—ˆëŠ”ì§€ ì—¬ë¶€
+    private Dir heldDirection; //í˜„ì¬ ëˆ„ë¥¸ ë°©í–¥í‚¤
+    private float heldSince; //ë°©í–¥í‚¤ë¥¼ ëˆ„ë¥´ê¸° ì‹œì‘í•œ ì‹œê°„
 
-    //ÄÚµå °è¾à ºÎºĞ
+    //ì½”ë“œ ê³„ì•½ ë¶€ë¶„
     public Dir Facing { get; private set; } = Dir.Down;
     public bool IsMoving { get; private set; }
     public bool MovementLocked { get; set; }

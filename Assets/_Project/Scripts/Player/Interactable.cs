@@ -1,4 +1,4 @@
-using System.Linq;
+ï»¿using System.Linq;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -18,16 +18,16 @@ public class Interactable : MonoBehaviour
 
             if (GameState.I.Clues.Contains(clueId))
             {
-                Debug.Log("ÀÌ¹Ì Á¶»çÇÑ ´Ü¼­ÀÔ´Ï´Ù.");
+                Debug.Log("ì´ë¯¸ ì¡°ì‚¬í•œ ë‹¨ì„œì…ë‹ˆë‹¤.");
                 return;
             }
 
             GameState.I.AddClue(clueId);
-            Debug.Log("´Ü¼­ È¹µæ: " + clueId);
+            Debug.Log("ë‹¨ì„œ íšë“: " + clueId);
         }
         else
         {
-            Debug.Log(gameObject.name + "Á¶»ç");
+            Debug.Log(gameObject.name + "ì¡°ì‚¬");
         }
 
         onInteract?.Invoke();
