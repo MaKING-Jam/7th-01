@@ -1,0 +1,441 @@
+// 프리팹: Prefabs/FinalClap.prefab (자기 Canvas + 「이장님의 박수」 게이지 UI) → A가 Hall 씬에 배치.
+// 시작: 이장님 발언이 끝나면(meeting.json chief.then == "final_clap", 반박 못 해도) A가
+//       FinalClapController.I?.Begin();
+// 디버그: Shift+3 → 바로 마지막 박수 (Hall 씬에서만 동작)
+
+using System;
+using System.Collections;
+using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
+
+/// <summary>
+/// 마지막 박수 진행과 판정.
+/// 게이지 3칸 가득 → 이장님 웨이브 3번(짝! / 짝!짝! / 짝짝짝짝!) → 웨이브마다 응답 창.
+/// 응답 창 안에 Space = 플레이어가 따라 침(가득이면 제물, 아니면 1칸 회복).
+/// 안 치면: 깨운 이름 있는 주민이 3명 이상이면 1칸 깨짐(남은 1명은 2번째 웨이브에 혼자 따라 치지만 회복 없음),
+/// 3명 미만이면 못 깨운 주민이 따라 쳐서 1칸 회복.
+/// 3칸 다 깨지면 탈출(취재 단서 4개 이상이면 히든), 3웨이브 끝나도 남아 있으면 제물.
+/// </summary>
+public class FinalClapController : MonoBehaviour
+{
+    /// <summary>현재 Hall 씬의 마지막 박수. A가 Begin() 부를 때 사용.</summary>
+    public static FinalClapController I { get; private set; }
+
+    /// <summary>게이지가 0이 돼 무너지는 순간. v4 "무너지는 이장님 뒤 주민 퇴장"이 듣고 처리.</summary>
+    public static event Action Collapsed;
+
+    const int MaxGauge = 3;
+
+    // 주민 순서 = final_break 순서 (정 → 최 → 박), 한 씨는 깨짐 대사 없음
+    static readonly string[] VillagerOrder = { "jeong", "choi", "park", "han" };
+    static readonly string[] VillagerNames = { "정 씨", "최 씨", "박 씨", "한 씨" };
+
+    [Header("UI (프리팹 안)")]
+    [SerializeField] private GameObject root;            // 게이지 묶음 전체. 시작 전엔 꺼 둠
+    [SerializeField] private Image[] slots = new Image[3];   // 왼쪽부터 1·2·3칸
+    [SerializeField] private Sprite slotFull;            // UI_ClapGauge_full
+    [SerializeField] private Sprite slotBroken;          // UI_ClapGauge_broken
+    [SerializeField] private TMP_Text shoutText;         // 화면 가운데 "짝!" 글자
+
+    [Header("대청 금 가는 연출 (끝날 때 한 번)")]
+    [SerializeField] private SpriteRenderer hallRenderer; // Hall 씬 배경 SpriteRenderer (A 씬 오브젝트라 배치 후 연결)
+    [SerializeField] private Sprite[] crackFrames;        // Map_Hall_event_00 ~ _12
+    [SerializeField] private float crackFps = 7f;
+
+    [Header("타이밍")]
+    [SerializeField] private float responseWindow = 1.25f; // 칸마다 응답 창
+    [SerializeField] private float wavePause = 0.8f;       // 웨이브 사이 숨 고르기
+    [SerializeField] private float clapGap = 0.35f;        // 2번째 웨이브 짝 간격
+    [SerializeField] private float fastClapGap = 0.18f;    // 3번째 웨이브 짝짝짝짝 간격
+
+    [Header("판정")]
+    [SerializeField] private int awakenToBreak = 3;        // 깨운 '이름 있는' 주민이 이 수 이상이면 침묵 → 1칸 깨짐
+    [SerializeField] private int loneFollowWave = 1;       // 3명 깨웠을 때 남은 1명이 혼자 따라 치는 웨이브 ("쳐라!" 다음)
+
+    [Header("연출")]
+    [SerializeField] private float bigScale = 1.5f;
+    [SerializeField] private Color redColor = new Color32(0xD8, 0x48, 0x3C, 0xFF);   // 팔레트 RD
+
+    /// <summary>진행 중인지. 중복 시작 막기용.</summary>
+    public bool IsRunning { get; private set; }
+
+    int gauge;
+    int breakCount;
+    bool followShown;     // final_han_clap 대사는 처음 한 번만
+    Villager[] villagers;
+    Transform chief;
+    PlayerController player;
+    Color shoutBaseColor;
+    float shoutBaseSize;
+    Vector2 shoutBasePos;
+
+    private void Awake()
+    {
+        I = this;
+        if (root != null) root.SetActive(false);
+        if (shoutText != null)
+        {
+            shoutBaseColor = shoutText.color;
+            shoutBaseSize = shoutText.fontSize;
+            shoutBasePos = shoutText.rectTransform.anchoredPosition;
+            shoutText.gameObject.SetActive(false);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (I == this) I = null;
+    }
+
+    private void Start()
+    {
+        // 씬에서 자동으로 찾음 → A 씬의 오브젝트를 인스펙터로 연결할 필요 없음
+        villagers = FindObjectsOfType<Villager>();
+        player = FindObjectOfType<PlayerController>();
+        foreach (var m in FindObjectsOfType<LandmarkMarker>())
+            if (m.Landmark == Landmark.ChiefHouse) chief = m.transform;   // Hall에선 이장님 자리 마커
+    }
+
+    private void Update()
+    {
+        // 디버그: Shift+3 → 마지막 박수로
+        bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        if (shift && Input.GetKeyDown(KeyCode.Alpha3)) Begin();
+    }
+
+    /// <summary>마지막 박수 시작. 이미 진행 중이면 무시.</summary>
+    public void Begin()
+    {
+        if (IsRunning) return;
+        StartCoroutine(Run());
+    }
+
+    // ── 진행 ───────────────────────────────────────────────
+
+    private IEnumerator Run()
+    {
+        IsRunning = true;
+        gauge = MaxGauge;
+        breakCount = 0;
+        followShown = false;
+
+        // 움직임만 막음. InputLocked를 켜면 A의 대화창이 Z로 안 넘어가서 안 씀
+        if (player != null) player.MovementLocked = true;
+
+        AudioManager.I?.PlayBgm(Bgm.FinalClap);
+        if (root != null) root.SetActive(true);
+        RefreshGauge();
+
+        yield return Say("final_start");
+
+        for (int wave = 0; wave < 3; wave++)
+        {
+            yield return SayIndexed("final_wave_shout", wave);   // 0번은 비어 있어 바로 넘어감
+            yield return new WaitForSeconds(wavePause);
+            yield return ChiefClaps(wave);
+
+            // 응답 창: 첫 Space 한 번만 판정
+            bool playerClapped = false;
+            float t = 0f;
+            while (t < responseWindow)
+            {
+                if (Input.GetKeyDown(KeyCode.Space)) { playerClapped = true; break; }
+                yield return null;
+                t += Time.deltaTime;
+            }
+            HideShout();
+
+            if (playerClapped)
+            {
+                bool wasFull = gauge >= MaxGauge;
+                PlayerClap();
+                yield return Say("final_player_clap");
+                if (wasFull)   // 가득 찬 상태에서 또 침 → 내가 지목됨
+                {
+                    Finish(EndingType.Sacrifice);
+                    yield break;
+                }
+            }
+            else if (NamedAwakeCount() >= awakenToBreak)
+            {
+                // 기획 확정: 못 깨운 주민이 남아 있으면 한 번 혼자 따라 치지만, 혼자라서 회복은 안 되고 그대로 깨짐
+                if (wave == loneFollowWave && FirstNotAwakened() >= 0)
+                    yield return LoneFollow();
+
+                yield return BreakOne();
+                if (gauge <= 0)
+                {
+                    yield return Collapse();
+                    Finish(EndingRouter.EscapeOrHidden());   // 취재 단서 4개 이상이면 히든
+                    yield break;
+                }
+            }
+            else
+            {
+                yield return Follow();
+            }
+        }
+
+        // 3웨이브 버텼는데 게이지가 남음 → 박수가 다시 차서 제물
+        Finish(EndingType.Sacrifice);
+    }
+
+    /// <summary>이장님 박수. 웨이브마다 횟수·글자 효과가 세진다 (README_data 연출표).</summary>
+    private IEnumerator ChiefClaps(int wave)
+    {
+        // 짝 소리마다 글자가 하나씩 쌓임
+        string[][] steps =
+        {
+            new[] { "짝!" },
+            new[] { "짝!", "짝! 짝!" },
+            new[] { "짝", "짝짝", "짝짝짝", "짝짝짝짝!" },
+        };
+        string[] step = steps[wave];
+        float gap = wave == 2 ? fastClapGap : clapGap;
+
+        for (int i = 0; i < step.Length; i++)
+        {
+            AudioManager.I?.Play(Sfx.ClapSingle);
+            ShowShout(step[i], wave);
+
+            ScreenFx.CamShake(wave == 0 ? ScreenFx.Shake.Weak : wave == 1 ? ScreenFx.Shake.Normal : ScreenFx.Shake.Strong);
+            yield return new WaitForSeconds(gap);
+        }
+    }
+
+    private void PlayerClap()
+    {
+        AudioManager.I?.Play(Sfx.ClapSingle);
+        if (player != null) player.GetComponent<PlayerAnimation>()?.PlayClap();
+        if (gauge < MaxGauge) gauge++;
+        RefreshGauge();
+        Debug.Log($"[FinalClap] 플레이어 박수 → 게이지 {gauge}");
+    }
+
+    /// <summary>아무도 안 침 → 1칸 깨짐. 깨운 주민 중 순서대로 한 명이 이장님에게서 고개를 돌림.</summary>
+    private IEnumerator BreakOne()
+    {
+        gauge--;
+        RefreshGauge();
+        AudioManager.I?.Play(Sfx.GaugeBreak);
+        AudioManager.I?.Play(Sfx.CandleOut);
+
+        // breakCount번째로 깨운 주민 (정 → 최 → 박 → 한 순서에서 깨운 사람만)
+        int order = NthAwakened(breakCount);
+        breakCount++;
+        Debug.Log($"[FinalClap] 게이지 깨짐 → {gauge} ({(order >= 0 ? VillagerOrder[order] : "?")})");
+
+        if (order >= 0)
+        {
+            Villager v = FindVillager(VillagerOrder[order]);
+            if (v != null && chief != null) v.LookAwayFrom(chief.position);
+
+            // final_break는 정·최·박 3개만 → 한 씨면 대사 없이 넘어감
+            if (order < 3) yield return SayIndexed("final_break", order);
+        }
+    }
+
+    /// <summary>깨운 주민이 모자람 → 못 깨운 주민이 따라 쳐서 1칸 회복 (가득이면 그대로).</summary>
+    private IEnumerator Follow()
+    {
+        int order = FollowerClap();
+        if (gauge < MaxGauge) gauge++;
+        RefreshGauge();
+        Debug.Log($"[FinalClap] {(order >= 0 ? VillagerOrder[order] : "주민")} 따라 침 → 게이지 {gauge}");
+        yield return FollowLine(order);
+    }
+
+    /// <summary>3명 이상 깨웠을 때 남은 1명이 혼자 따라 침. 회복 없음 (바로 뒤에 BreakOne).</summary>
+    private IEnumerator LoneFollow()
+    {
+        int order = FollowerClap();
+        Debug.Log($"[FinalClap] {(order >= 0 ? VillagerOrder[order] : "주민")} 혼자 따라 침 → 회복 없음");
+        yield return FollowLine(order);
+    }
+
+    /// <summary>첫 번째 못 깨운 주민이 박수 한 번. 그 주민 순서 번호를 돌려줌 (없으면 -1).</summary>
+    private int FollowerClap()
+    {
+        int order = FirstNotAwakened();
+        Villager v = order >= 0 ? FindVillager(VillagerOrder[order]) : null;
+        if (v != null) v.PlayClapOnce();
+        AudioManager.I?.Play(Sfx.ClapSingle);
+        return order;
+    }
+
+    /// <summary>final_han_clap 대사. 처음 한 번만, 한 씨가 아니면 이름만 바꿔 씀.</summary>
+    private IEnumerator FollowLine(int order)
+    {
+        if (followShown || order < 0) yield break;
+        followShown = true;
+
+        DialogueLine[] lines = DialogueData.getLines("final_han_clap");
+        if (lines == null) yield break;
+
+        var copy = new DialogueLine[lines.Length];
+        for (int i = 0; i < lines.Length; i++)
+        {
+            copy[i] = new DialogueLine
+            {
+                speaker = lines[i].speaker,
+                portrait = lines[i].portrait,
+                text = lines[i].text.Replace("한 씨", VillagerNames[order]),
+                type = lines[i].type,
+                fx = lines[i].fx,
+            };
+        }
+        yield return SayLines(copy);
+    }
+
+    /// <summary>게이지 0 → 대청 금 가는 연출 한 번 → 무너지는 대사.</summary>
+    private IEnumerator Collapse()
+    {
+        AudioManager.I?.StopBgm();
+        if (root != null) root.SetActive(false);
+        yield return PlayCrack();
+        Collapsed?.Invoke();
+        yield return Say("final_collapse");
+    }
+
+    private IEnumerator PlayCrack()
+    {
+        if (hallRenderer == null || crackFrames == null || crackFrames.Length == 0)
+        {
+            Debug.LogWarning("[FinalClap] 금 가는 연출: hallRenderer 또는 crackFrames 비어 있음 → 건너뜀");
+            yield break;
+        }
+
+        // 초당 7장, 한 번만 재생하고 마지막 장(_12) 유지
+        float frameTime = 1f / crackFps;
+        foreach (var f in crackFrames)
+        {
+            if (f != null) hallRenderer.sprite = f;
+            yield return new WaitForSeconds(frameTime);
+        }
+    }
+
+    private void Finish(EndingType ending)
+    {
+        HideShout();
+        if (player != null) player.MovementLocked = false;
+        IsRunning = false;
+        Debug.Log($"[FinalClap] 끝 → {ending}");
+        EndingRouter.Go(ending);
+    }
+
+    // ── 게이지 UI ──────────────────────────────────────────
+
+    private void RefreshGauge()
+    {
+        for (int i = 0; i < slots.Length; i++)
+        {
+            if (slots[i] == null) continue;
+            Sprite s = i < gauge ? slotFull : slotBroken;   // 왼쪽부터 차 있음, 오른쪽부터 깨짐
+            slots[i].sprite = s;
+            // full(41×28)과 broken(32×25) 크기가 달라서 그림 크기에 맞춤.
+            // Canvas 480×270 + Reference PPU 16 + 스프라이트 PPU 16 → 1픽셀 = 1유닛
+            if (s != null) slots[i].rectTransform.sizeDelta = s.rect.size;
+        }
+    }
+
+    // ── "짝!" 글자 ─────────────────────────────────────────
+
+    private Coroutine shoutShake;
+
+    private void ShowShout(string s, int wave)
+    {
+        if (shoutText == null) return;
+        shoutText.gameObject.SetActive(true);
+        shoutText.text = s;
+        shoutText.fontSize = shoutBaseSize * bigScale;                  // 웨이브 전부 big
+        shoutText.color = wave == 2 ? redColor : shoutBaseColor;         // 3번째만 red
+        if (wave == 2 && shoutShake == null) shoutShake = StartCoroutine(ShakeText());  // 3번째만 shake
+    }
+
+    private void HideShout()
+    {
+        if (shoutText == null) return;
+        if (shoutShake != null) { StopCoroutine(shoutShake); shoutShake = null; }
+        shoutText.rectTransform.anchoredPosition = shoutBasePos;
+        shoutText.gameObject.SetActive(false);
+    }
+
+    private IEnumerator ShakeText()
+    {
+        // 글자 덩어리를 1~2픽셀씩 떨게 (글자별 진동은 A 대화창 shake 담당)
+        while (true)
+        {
+            shoutText.rectTransform.anchoredPosition =
+                shoutBasePos + new Vector2(UnityEngine.Random.Range(-2, 3), UnityEngine.Random.Range(-2, 3));
+            yield return new WaitForSeconds(0.04f);
+        }
+    }
+
+    // ── 대사 (A의 DialogueSystem 사용) ─────────────────────
+
+    private IEnumerator Say(string key) => SayLines(DialogueData.getLines(key));
+
+    private IEnumerator SayIndexed(string key, int index) => SayLines(DialogueData.getLines(key, index));
+
+    private IEnumerator SayLines(DialogueLine[] lines)
+    {
+        var ds = DialogueSystem.I;
+        if (ds == null || lines == null) yield break;
+
+        // 다른 대화가 아직 닫히는 중이면 잠깐 기다림
+        while (ds.IsPlaying) yield return null;
+
+        bool done = false;
+        if (!ds.PlayLines(lines, () => done = true)) yield break;
+        while (!done) yield return null;
+    }
+
+    // ── 주민 찾기 ──────────────────────────────────────────
+
+    private int NthAwakened(int n)
+    {
+        int seen = 0;
+        for (int i = 0; i < VillagerOrder.Length; i++)
+        {
+            if (!IsAwake(VillagerOrder[i])) continue;
+            if (seen == n) return i;
+            seen++;
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// 깨운 '이름 있는' 주민 수 (정·최·박·한).
+    /// v5: 한 명 깨울 때 일반 주민 2명도 같이 깨어나서 Awakened.Count는 쓰면 안 됨.
+    /// </summary>
+    private static int NamedAwakeCount()
+    {
+        int n = 0;
+        foreach (var id in VillagerOrder)
+            if (IsAwake(id)) n++;
+        return n;
+    }
+
+    private int FirstNotAwakened()
+    {
+        for (int i = 0; i < VillagerOrder.Length; i++)
+            if (!IsAwake(VillagerOrder[i])) return i;
+        return -1;
+    }
+
+    private static bool IsAwake(string id)
+    {
+        foreach (var a in GameState.I.Awakened)
+            if (a == id) return true;
+        return false;
+    }
+
+    private Villager FindVillager(string id)
+    {
+        if (villagers == null) return null;
+        foreach (var v in villagers)
+            if (v != null && v.VillagerId == id) return v;
+        return null;
+    }
+}

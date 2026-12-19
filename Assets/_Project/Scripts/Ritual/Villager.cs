@@ -66,15 +66,17 @@ public class Villager : MonoBehaviour
     [SerializeField]
     private Vector2 stareDelay = new Vector2(0.2f, 0.9f);   // 실패 후 주인공 쪽으로 돌기까지 (한 명씩 천천히)
     [SerializeField]
-    private float stareHold = 1.5f;                         // 주인공을 쳐다보는 시간
+    private float stareHold = 2f;                           // 주인공을 쳐다보는 시간 (v5: 2초)
+    [SerializeField]
+    private float stareRadius = 5.625f;                     // v5: 이 거리(칸) 안의 주민만 쳐다봄 (약 90px)
     [SerializeField]
     private float clapFrameTime = 0.12f;
 
     [Header("배회 (1칸 = 16px = 1유닛)")]
     [SerializeField]
-    private float wanderRadius = 2f;                        // 집에서 몇 칸까지. 주요 인물 2, 엑스트라 6 추천. 0이면 안 움직임 (Hall 씬)
+    private float wanderRadius = 0f;                        // 집에서 몇 칸까지. v5: 이름 있는 주민 0(자기 장소 고정), 엑스트라 6. 0이면 안 움직임
     [SerializeField]
-    private float moveSpeed = 1.2f;                         // 초당 칸 수 (플레이어 3.75보다 느리게)
+    private float moveSpeed = 1.125f;                       // 초당 칸 수. v5: 약 18px/s = 1.125칸
     [SerializeField]
     private Vector2Int stepRange = new Vector2Int(1, 3);    // 한 번에 걷는 칸 수
     [SerializeField]
@@ -186,9 +188,18 @@ public class Villager : MonoBehaviour
         }
         else
         {
-            // 기획: 틀리면 박수 친 채 고개만 주인공 쪽으로 천천히
-            clapPose = true;
-            Run(StareAtPlayer());
+            // 기획: 틀리면 박수 친 채 고개만 주인공 쪽으로 천천히. v5: 근처 주민만
+            bool near = player != null &&
+                        Vector2.Distance(player.position, transform.position) <= stareRadius;
+            if (near)
+            {
+                clapPose = true;
+                Run(StareAtPlayer());
+            }
+            else
+            {
+                Run(ReturnAfter(0.3f));
+            }
         }
     }
 
@@ -357,6 +368,20 @@ public class Villager : MonoBehaviour
         clapPose = false;
         Facing = idleFacing;
         Show();
+    }
+
+    /// <summary>박수 한 번 (손 모았다 펴기). 마지막 박수에서 못 깨운 주민이 따라 칠 때 사용.</summary>
+    public void PlayClapOnce()
+    {
+        clapPose = false;
+        StartCoroutine(ClapMotion());
+    }
+
+    /// <summary>해당 위치의 반대쪽으로 고개를 돌림. 마지막 박수에서 게이지가 깨질 때 이장님에게서 등 돌리기.</summary>
+    public void LookAwayFrom(Vector3 worldPos)
+    {
+        clapPose = false;
+        FaceTo(transform.position + (transform.position - worldPos));
     }
 
     // ── 내부 ───────────────────────────────────────────────
