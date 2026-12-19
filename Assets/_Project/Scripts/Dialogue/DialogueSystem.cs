@@ -200,7 +200,7 @@ public class DialogueSystem : MonoBehaviour
         return PlayLines(lines, completed, false);
     }
 
-    // 기존 호출자의 연출은 그대로 유지. 빈집 오프닝만 타이핑/사운드 사용.
+    // 오프닝은 지문과 시스템 안내도 타이핑한다. 일반 NPC 대사는 기본 타이핑.
     public bool PlayLines(DialogueLine[] lines, Action completed, bool openingTyping)
     {
         if (IsPlaying || lines == null || !isActiveAndEnabled)
@@ -300,7 +300,7 @@ public class DialogueSystem : MonoBehaviour
             return;
         }
 
-        // 키를 누르지 않아도 실제 타이핑이 진행되도록 (오프닝 및 slow 연출).
+        // 키를 누르지 않아도 실제 타이핑이 진행되도록 (일반 대사/오프닝/slow 연출).
         if(visibleChars < pageEnd)
         {
             int previousVisible = Mathf.FloorToInt(visibleChars);
@@ -561,9 +561,11 @@ public class DialogueSystem : MonoBehaviour
         bool small = line.fx != null && line.fx.Contains("small");
 
         currentSpeed = slow ? typingSpeed * 0.5f : typingSpeed;
-        // big 단독이면 원래 사양대로 바로 표시한다.
-        // big + slow가 함께 지정되면 큰 글자를 천천히 타이핑하는 연출이 우선.
-        instantTyping = !slow && (!useOpeningTyping || big);
+        // 일반 대화(나의 독백 포함)는 별도 오프닝 옵션 없이도 타이핑한다.
+        // 일반 시스템 안내/지문의 즉시 표시 및 Hall의 big 단독 순간 강조는 유지.
+        bool spoken = line.type == "line" || line.type == "thought" || !string.IsNullOrEmpty(line.speaker);
+        bool shouldType = useOpeningTyping || spoken;
+        instantTyping = !slow && (!shouldType || (big && !ShowsExplorationHud));
         playTypingSound = !instantTyping && line.type != "narration";
 
         // 매 줄 원래 글자 크기부터 다시 계산 (강조가 다음 대사에 남지 않음).

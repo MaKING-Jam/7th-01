@@ -8,6 +8,16 @@ public class MapTransitionPoint : MonoBehaviour
     [SerializeField] private Vector2 destinationPosition;
     [SerializeField] private Transform spawnPoint;
 
+    public GameObject DestinationArea => destinationArea;
+    public bool HasSpawnPoint => spawnPoint != null;
+
+    // 강제 퇴장 이벤트도 문에 이미 설정된 목적지와 스폰 위치를 그대로 사용한다.
+    public bool TryMovePlayer(PlayerController player)
+    {
+        var map = MapTransitionManager.I;
+        return map != null && map.TryMoveTo(player, destinationArea, destinationPosition, spawnPoint);
+    }
+
     private void Awake()
     {
         GetComponent<BoxCollider2D>().isTrigger = true;
@@ -27,6 +37,6 @@ public class MapTransitionPoint : MonoBehaviour
             return;
         }
 
-        MapTransitionManager.I.MoveTo(player, destinationArea, destinationPosition, spawnPoint);
+        TryMovePlayer(player);
     }
 }
