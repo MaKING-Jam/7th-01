@@ -172,6 +172,9 @@ public class BagCheckController : MonoBehaviour
     private IEnumerator Minigame()
     {
         lostAny = false;
+
+        float currentTimeLimit = Mathf.Max(8f, timeLimit * bag.Count / 3f);
+
         if (panel != null) panel.SetActive(true);
         RebuildRows();
 
@@ -185,7 +188,7 @@ public class BagCheckController : MonoBehaviour
         int beatIndex = 0;
         ShowChief(look);
 
-        while (t < timeLimit && bag.Count > 0)
+        while (t < currentTimeLimit && bag.Count > 0)
         {
             // 박자마다 고개 돌리기
             beatT += Time.deltaTime;
@@ -232,7 +235,7 @@ public class BagCheckController : MonoBehaviour
             // 손을 떼도 진행은 유지 (다시 누르면 이어서)
 
             SetBar(progressFill, progressFull, progress / secondsPerClue);
-            SetBar(timerFill, timerFull, 1f - t / timeLimit);
+            SetBar(timerFill, timerFull, 1f - t / currentTimeLimit);
 
             yield return null;
             t += Time.deltaTime;

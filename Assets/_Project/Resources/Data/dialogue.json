@@ -1118,6 +1118,15 @@
    }
   ]
  ],
+  [
+    {
+      "speaker": "한 씨",
+      "portrait": "han",
+      "text": "…저도 이제 집에 가고 싶어요.",
+      "type": "line"
+    }
+  ]
+],
  "final_han_clap": [
   {
    "speaker": "",
