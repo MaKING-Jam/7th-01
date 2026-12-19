@@ -368,7 +368,34 @@ public class Villager : MonoBehaviour
     public void ResetToIdle()
     {
         clapPose = false;
-        Facing = idleFacing;
+        Facing = IsAwake ? awakeFacing : idleFacing;   // 깨어난 주민은 평소에도 주인공 쪽을 봄
+        Show();
+    }
+
+    // ── 깨어남 (v5 설득 연쇄) ──────────────────────────────
+
+    /// <summary>회의에서 깨어났는지. 이름 있는 주민은 반박 성공, 일반 주민은 설득 연쇄(1명당 2명)로.</summary>
+    public bool IsAwake { get; private set; }
+
+    /// <summary>이름 있는 주민(정·최·박·한)인지. 아니면 일반 주민 (villagerId extra 등).</summary>
+    public bool IsNamed => villagerId == "jeong" || villagerId == "choi" || villagerId == "park" || villagerId == "han";
+
+    private Dir awakeFacing;
+
+    /// <summary>깨어남: 이장님 대신 주인공 쪽으로 고개를 돌리고, 그 뒤로도 그 방향 유지. HallCrowd가 호출.</summary>
+    public void Awaken(Vector3 lookAt, float delay = 0f)
+    {
+        if (IsAwake) return;
+        IsAwake = true;
+        awakeFacing = SnapToDir(lookAt - transform.position);
+        StartCoroutine(AwakenRoutine(delay));
+    }
+
+    private IEnumerator AwakenRoutine(float delay)
+    {
+        if (delay > 0f) yield return new WaitForSeconds(delay);
+        clapPose = false;
+        Facing = awakeFacing;
         Show();
     }
 

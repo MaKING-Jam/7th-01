@@ -32,6 +32,10 @@ public class ScreenFx : MonoBehaviour
     Image fadeImage;
     Coroutine fadeRoutine;
 
+    // 어둡게 (촛불 꺼짐) — 암전과 따로 쌓임
+    Image dimImage;
+    Coroutine dimRoutine;
+
     // 확대
     // Pixel Perfect Camera는 Unity·URP 버전마다 네임스페이스가 달라서 이름으로 찾고 값은 리플렉션으로 바꿈
     Component zoomedPpc;
@@ -133,6 +137,52 @@ public class ScreenFx : MonoBehaviour
         rt.anchorMax = Vector2.one;
         rt.offsetMin = rt.offsetMax = Vector2.zero;
         SetFadeAlpha(0f);
+
+        // 어둡게 판: 같은 Canvas에서 암전 판보다 먼저(아래에) 그림
+        var dimGo = new GameObject("Dim");
+        dimGo.transform.SetParent(canvasGo.transform, false);
+        dimGo.transform.SetAsFirstSibling();
+        dimImage = dimGo.AddComponent<Image>();
+        dimImage.raycastTarget = false;
+        var drt = dimImage.rectTransform;
+        drt.anchorMin = Vector2.zero;
+        drt.anchorMax = Vector2.one;
+        drt.offsetMin = drt.offsetMax = Vector2.zero;
+        SetDimAlpha(0f);
+    }
+
+    // ── 어둡게 (촛불) ──────────────────────────────────────
+
+    /// <summary>
+    /// 화면(게임 그림만, UI 제외)을 alpha만큼 어둡게. 0 = 원래 밝기. 마지막 박수에서 촛불이 꺼질 때마다 조금씩.
+    /// 씬이 바뀌면 자동으로 0.
+    /// </summary>
+    public static void SetDim(float alpha, float duration = 0.4f)
+    {
+        var fx = Inst;
+        fx.EnsureFadeImage();
+        if (fx.dimRoutine != null) fx.StopCoroutine(fx.dimRoutine);
+        fx.dimRoutine = fx.StartCoroutine(fx.DimRoutine(Mathf.Clamp01(alpha), duration));
+    }
+
+    IEnumerator DimRoutine(float target, float duration)
+    {
+        float start = dimImage.color.a;
+        float t = 0f;
+        while (t < duration)
+        {
+            t += Time.unscaledDeltaTime;
+            SetDimAlpha(Mathf.Lerp(start, target, t / duration));
+            yield return null;
+        }
+        SetDimAlpha(target);
+        dimRoutine = null;
+    }
+
+    void SetDimAlpha(float a)
+    {
+        dimImage.color = new Color(0f, 0f, 0f, a);
+        dimImage.enabled = a > 0f;
     }
 
     // ── 확대 ───────────────────────────────────────────────
@@ -200,6 +250,8 @@ public class ScreenFx : MonoBehaviour
         // 새 씬은 밝게, 확대 없이 시작 (카메라도 새것이라 확대 기록은 버림)
         if (fadeRoutine != null) { StopCoroutine(fadeRoutine); fadeRoutine = null; }
         if (fadeImage != null) SetFadeAlpha(0f);
+        if (dimRoutine != null) { StopCoroutine(dimRoutine); dimRoutine = null; }
+        if (dimImage != null) SetDimAlpha(0f);
         zoomedPpc = null;
     }
 
