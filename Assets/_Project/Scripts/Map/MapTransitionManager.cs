@@ -5,12 +5,16 @@ public class MapTransitionManager : MonoBehaviour
 {
     public static MapTransitionManager I { get; private set; }
 
+    [SerializeField] private GameObject outsideArea;
+
     [Header("전환 설정")]
     [SerializeField] private CanvasGroup fadePanel;
     [SerializeField] private GameObject currentArea;
     [SerializeField] private float fadeDuration = 0.2f;
 
     public GameObject CurrentArea => currentArea;
+
+    public bool IsIndoors => currentArea != null && outsideArea != null && currentArea != outsideArea;
 
     private bool isTransitioning;
 

@@ -66,7 +66,7 @@ public class RitualManager : MonoBehaviour
     {
         // 씬 안에서 자동으로 찾음 → 인스펙터 연결 필요 없음 (A의 씬을 건드리지 않게)
         player = FindObjectOfType<PlayerController>();
-        markers = FindObjectsOfType<LandmarkMarker>();
+        markers = FindObjectsOfType<LandmarkMarker>(true);
 
         if (player == null) Debug.LogWarning("[Ritual] PlayerController를 못 찾음");
         if (markers.Length == 0) Debug.LogWarning("[Ritual] LandmarkMarker가 씬에 없음");
@@ -76,6 +76,11 @@ public class RitualManager : MonoBehaviour
 
     private void Update()
     {
+        if(MapTransitionManager.I != null && MapTransitionManager.I.IsIndoors)
+        {
+            return;
+        }
+
         // 디버그: Shift+1 → 의식 즉시 발생
         bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
         if (shift && Input.GetKeyDown(KeyCode.Alpha1)) TriggerRitual();
@@ -108,6 +113,11 @@ public class RitualManager : MonoBehaviour
     /// </summary>
     public void TriggerRitual(Landmark? forced = null)
     {
+        if(MapTransitionManager.I != null && MapTransitionManager.I.IsIndoors)
+        {
+            return;
+        }
+
         if (IsActive || player == null || markers.Length == 0) return;
 
         LandmarkMarker target = PickMarker(forced);

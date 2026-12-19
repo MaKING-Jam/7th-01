@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using UnityEngine.Events;
+using System;
 
 public class Interactable : MonoBehaviour
 {
@@ -39,7 +40,7 @@ public class Interactable : MonoBehaviour
         TryPickup();
     }
 
-    public bool TryPickup()
+    public bool TryPickup(Action completed = null)
     {
         if (GameState.I == null || DialogueSystem.I == null || DialogueSystem.I.IsPlaying || GameState.I.InputLocked)
         {
@@ -50,22 +51,16 @@ public class Interactable : MonoBehaviour
 
         if (clue == null)
         {
-            Debug.LogWarning("없는 단서 ID: " + clueId);
-
             return false;
         }
 
         if (ClueData.WasCollected(clueId))
         {
-            Debug.Log("이미 조사한 단서입니다.");
-
             return false;
         }
 
         if (!ClueData.CheckCondition(clue))
         {
-            Debug.Log("단서 획득 조건 미충족: " + clueId);
-
             return false;
         }
 
@@ -73,7 +68,7 @@ public class Interactable : MonoBehaviour
         {
             if (!string.IsNullOrEmpty(clue.locked_dialogue))
             {
-                return DialogueSystem.I.TryPlay(clue.locked_dialogue);
+                return DialogueSystem.I.TryPlay(clue.locked_dialogue, completed);
             }
 
             return false;
@@ -83,10 +78,17 @@ public class Interactable : MonoBehaviour
 
         if (!string.IsNullOrEmpty(beforeDialogue))
         {
-            return DialogueSystem.I.TryPlay(beforeDialogue, () => AcquireClue(clue));
+            return DialogueSystem.I.TryPlay(beforeDialogue, () =>
+                {
+                    if (!AcquireClue(clue, completed))
+                    {
+                        completed?.Invoke();
+                    }
+                }
+            );
         }
 
-        return AcquireClue(clue);
+        return AcquireClue(clue, completed);
     }
 
     private string GetBeforeDialogue(ClueInfo clue)
@@ -104,14 +106,14 @@ public class Interactable : MonoBehaviour
         }
     }
 
-    private bool AcquireClue(ClueInfo clue)
+    private bool AcquireClue(ClueInfo clue, Action completed)
     {
         if (GameState.I == null || DialogueSystem.I == null || ClueData.WasCollected(clue.id))
         {
             return false;
         }
 
-        bool started = DialogueSystem.I.TryPlay(clue.get_dialogue);
+        bool started = DialogueSystem.I.TryPlay(clue.get_dialogue, completed);
 
         if (!started)
         {
