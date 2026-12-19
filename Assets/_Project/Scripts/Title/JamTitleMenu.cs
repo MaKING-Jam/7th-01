@@ -30,13 +30,14 @@ public sealed class JamTitleMenu : MonoBehaviour
             Debug.LogError("[Title] 메뉴 글자 연결이 누락되었습니다.");
             return null;
         }
-        text.color = Color.white;
+        text.color = GameTextPalette.White;
         text.raycastTarget = true;
         var button = text.GetComponent<Button>();
         if (button == null) button = text.gameObject.AddComponent<Button>();
         button.targetGraphic = text;
         button.transition = Selectable.Transition.ColorTint;
         var colors = ColorBlock.defaultColorBlock;
+        // ColorBlock은 글자 원래 색에 곱해지는 배율이라 흰색(1)을 유지한다.
         colors.normalColor = Color.white;
         colors.highlightedColor = Color.white;
         colors.selectedColor = Color.white;

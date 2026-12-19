@@ -315,6 +315,7 @@ public class DialogueSystem : MonoBehaviour
         DialogueLine line = currentLines[currnetIndex];
 
         nameText.text = line.speaker;
+        nameText.color = GameTextPalette.White;
         bool hasSpeaker = !string.IsNullOrEmpty(line.speaker);
         nameText.gameObject.SetActive(hasSpeaker);
         if (nameTag != null) nameTag.SetActive(hasSpeaker);
@@ -452,7 +453,7 @@ public class DialogueSystem : MonoBehaviour
         idleLocation.fontSizeMax = 10f;
         idleLocation.enableWordWrapping = false;
         idleLocation.overflowMode = TextOverflowModes.Ellipsis;
-        idleLocation.color = new Color32(182, 187, 195, 255);
+        idleLocation.color = GameTextPalette.LightBlueGray;
 
         var rect = idleLocation.rectTransform;
         rect.anchorMin = new Vector2(0f, 0f);
@@ -501,7 +502,7 @@ public class DialogueSystem : MonoBehaviour
         bodyText.overflowMode = TextOverflowModes.Overflow;
         bodyText.text = IdleHint;
         bodyText.fontSize = Mathf.Min(baseFontSize, 9f);
-        bodyText.color = new Color32(138, 149, 166, 255);
+        bodyText.color = GameTextPalette.BlueGray;
         bodyText.pageToDisplay = 1;
         bodyText.maxVisibleCharacters = int.MaxValue;
         bodyText.ForceMeshUpdate();
@@ -558,8 +559,8 @@ public class DialogueSystem : MonoBehaviour
 
         // 매 줄 원래 글자 크기부터 다시 계산 (강조가 다음 대사에 남지 않음).
         bodyText.fontSize = baseFontSize * (big ? 1.5f : small ? 0.8f : 1f);
-        bodyText.color = small && !big ? new Color32(89, 102, 121, 255)
-            : line.type == "system" ? new Color32(201, 160, 106, 255) : new Color32(242, 236, 223, 255);
+        bool red = line.fx != null && line.fx.Contains("red");
+        bodyText.color = GameTextPalette.DialogueColor(red, small && !big, line.type == "system");
     }
 
     private void EndDialogue(bool notify)
