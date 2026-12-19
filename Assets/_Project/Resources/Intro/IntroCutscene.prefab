@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 224100}
   - component: {fileID: 114100}
+  - component: {fileID: 114101}
   m_Layer: 5
   m_Name: IntroCutscene
   m_TagString: Untagged
@@ -53,3 +54,22 @@ MonoBehaviour:
   dialogueBox: {fileID: 21300000, guid: 019b4e1d5e08bf64ab08d5559791f1dd, type: 3}
   font: {fileID: 11400000, guid: ad560ddf76053e7418cbd4e15082427b, type: 2}
   fadeSeconds: 1
+--- !u!114 &114101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a5030bd9e3418aa7008edc879c5c40, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  roomDestination: {x: 0, y: 1}
+  wakeLocalPosition: {x: -1.4, y: -0.7}
+  jeongSideFrames:
+  - {fileID: 21300000, guid: 4c6330fe6bbf46b4198b2f50fa1c0024, type: 3}
+  - {fileID: 21300000, guid: 2e2018194d2997b4293b1370168fa9ff, type: 3}
+  - {fileID: 21300000, guid: b1e139aa1326ff94e9d99f73f261f51f, type: 3}
+  jeongWalkSpeed: 4

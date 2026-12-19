@@ -82,10 +82,18 @@ public sealed class IntroCutscene : MonoBehaviour
         if (!scene.IsValid() || scene.name != "Village" || scene.handle == handledVillage)
             return;
 
-        if (skipNextVillage || instance != null)
+        if (instance != null)
+        {
+            handledVillage = scene.handle;
+            return;
+        }
+        // 타이틀에서 컷신을 이미 재생한 경우에도 Village 빈집 오프닝은 진행.
+        if (skipNextVillage)
         {
             handledVillage = scene.handle;
             skipNextVillage = false;
+            if (!Spawn(null, true, true))
+                Debug.LogError("[Intro] 빈집 오프닝 자동 재생 실패.");
             return;
         }
 
@@ -112,7 +120,7 @@ public sealed class IntroCutscene : MonoBehaviour
         return Spawn(onCompleted, SceneManager.GetActiveScene().name == "Village");
     }
 
-    private static bool Spawn(Action onCompleted, bool inVillage)
+    private static bool Spawn(Action onCompleted, bool inVillage, bool wakeOnly = false)
     {
         if (instance != null) return false;
         // Resources의 프리팹은 GameObject로 로드한 뒤 컴포넌트를 찾는다.
@@ -134,7 +142,7 @@ public sealed class IntroCutscene : MonoBehaviour
 
         try
         {
-            if (obj.Begin(onCompleted, inVillage)) return true;
+            if (obj.Begin(onCompleted, inVillage, wakeOnly)) return true;
         }
         catch (Exception e)
         {
@@ -147,7 +155,7 @@ public sealed class IntroCutscene : MonoBehaviour
         return false;
     }
 
-    private bool Begin(Action callback, bool inVillage)
+    private bool Begin(Action callback, bool inVillage, bool wakeOnly = false)
     {
         if (started || instance != null) return false;
         if (room == null || boat == null || dialogueBox == null || font == null)
@@ -167,8 +175,8 @@ public sealed class IntroCutscene : MonoBehaviour
         // 기존 잠금은 previousLock에 보관하여 완료 시 원상 복구한다.
 
         // 검증이 끝난 뒤에만 잠금을 얻는다. 재생 실패 시 게임은 정상 진입.
-        var cuts = new DialogueLine[Keys.Length][];
-        for (int i = 0; i < Keys.Length; i++)
+        var cuts = new DialogueLine[wakeOnly ? 0 : Keys.Length][];
+        for (int i = 0; i < cuts.Length; i++)
         {
             cuts[i] = DialogueData.getLines(Keys[i]);
             if (cuts[i] == null || cuts[i].Length == 0)
@@ -182,9 +190,7 @@ public sealed class IntroCutscene : MonoBehaviour
         instance = this;
         completed = callback;
         autoVillage = inVillage;
-        previousLock = state.InputLocked;
-        state.InputLocked = true;
-        ownsLock = true;
+        AcquireLock();
 
         CreateUI();
         AudioManager.I?.StopBgm();
@@ -331,15 +337,37 @@ public sealed class IntroCutscene : MonoBehaviour
         }
 
         AudioManager.I?.StopAmbience(fadeSeconds);
-        // 마을로 서서히 드러나게 하되 전환 중에는 플레이어와 타이머 계속 잠금.
+        // 아직 완전한 암전일 때 기존 빈집으로 이동. Village 씬/맵 코드는 수정하지 않는다.
         if (autoVillage)
         {
+            var wake = GetComponent<OpeningWakeSequence>();
+            if (wake != null && wake.Prepare())
+            {
+                // MapTransitionManager의 공개 MoveTo API가 자기 잠금을 얻도록 잠깐 양도.
+                ReleaseLock();
+                yield return wake.MoveIntoRoom();
+                AcquireLock();
+                wake.CompleteTransitionHold();
+            }
+
+            bool wakeReady = wake != null && wake.RoomReady;
+            if (wakeReady) AudioManager.I?.Play(Sfx.Morning);
+
+            // 방이 드러나는 순간이 주인공이 눈을 뜨는 연출.
             for (float t = 0; t < fadeSeconds; t += Time.unscaledDeltaTime)
             {
                 overlay.alpha = 1f - Mathf.Clamp01(t / fadeSeconds);
                 yield return null;
             }
             overlay.alpha = 0f;
+            overlay.blocksRaycasts = false;
+
+            // 기존 DialogueSystem으로 인계. 대사창은 자체 InDialogue 플래그로 타이머를 멈춘다.
+            yield return null;
+            ReleaseLock();
+            if (wakeReady)
+                yield return wake.PlayOpeningDialogue();
+            if (wake != null) wake.Cleanup();
             AudioManager.I?.PlayBgm(Bgm.Village);
         }
 
@@ -448,6 +476,14 @@ public sealed class IntroCutscene : MonoBehaviour
         }
         if (dim)
             SetCurtain(Mathf.MoveTowards(curtain.color.a, 1f, Time.unscaledDeltaTime));
+    }
+
+    private void AcquireLock()
+    {
+        if (state == null || ownsLock) return;
+        previousLock = state.InputLocked;
+        state.InputLocked = true;
+        ownsLock = true;
     }
 
     private void ReleaseLock()
