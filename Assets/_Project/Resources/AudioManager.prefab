@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &5562481823542642656
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4638353677431375161}
+  - component: {fileID: 8584582324587062695}
+  m_Layer: 0
+  m_Name: AudioManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4638353677431375161
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5562481823542642656}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 345.11255, y: 831.19714, z: -9.016989}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8584582324587062695
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5562481823542642656}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 87d83100935270949a091e8c79e29f07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  clips:
+  - {fileID: 8300000, guid: c7544966254856446939e375ccd0a0e3, type: 3}
+  - {fileID: 8300000, guid: 340659cc9b85a6f40b89d7fbc5c2c090, type: 3}
+  - {fileID: 8300000, guid: 78bf7bc9dc1d00947b10d5508f078ca6, type: 3}
+  - {fileID: 8300000, guid: 1e024f3f952213d478d50177e69a9865, type: 3}
+  - {fileID: 8300000, guid: 7c936ad8c3a48f74cb311ec8814ddd26, type: 3}
+  - {fileID: 8300000, guid: f5a8ee0cf82588b42a8fb2d69073da2b, type: 3}
+  - {fileID: 8300000, guid: 1c2b0038098aa524ba3c76dc45c94c7c, type: 3}
+  - {fileID: 8300000, guid: 270f4910a8757d84ba6014165962ee25, type: 3}
+  - {fileID: 8300000, guid: d74068a1b3d0eab42adda852271e8f5e, type: 3}
+  - {fileID: 8300000, guid: 48f5dd8dbc0781a47b7e7cf2d993502d, type: 3}
+  - {fileID: 8300000, guid: a99d79a95c946b84d8efcd15e79adbb9, type: 3}
+  - {fileID: 8300000, guid: 1ce418bc874b0404a9cbb4e74ff56986, type: 3}
+  - {fileID: 8300000, guid: 9c83d0fb50de6fd44895203070da3855, type: 3}
+  - {fileID: 8300000, guid: 640eb80047d378a4fab367bcd39ca455, type: 3}
+  - {fileID: 8300000, guid: 9ae87089e562e2c4fa865da3e000c917, type: 3}
+  - {fileID: 8300000, guid: a79ebc75a6bafc04faf6dd120059e363, type: 3}
+  - {fileID: 8300000, guid: f5a1a59a7ed5a894084ada6dd4094b43, type: 3}
+  - {fileID: 8300000, guid: 9709fadd72565604daada23d6c29e839, type: 3}
+  - {fileID: 8300000, guid: 0ecbbed2034adae48bf7fbd4358bd55d, type: 3}
+  - {fileID: 8300000, guid: 9dde731071dce4e4eaa2cc5e8a24dde6, type: 3}
+  - {fileID: 8300000, guid: f89fe43a430feca42b92c8f147dabbd0, type: 3}
+  - {fileID: 8300000, guid: 62b53425a29854b49bed8d8110c2f817, type: 3}
+  - {fileID: 8300000, guid: e598822ab2897df4e9cd1d8cb7a6a709, type: 3}
+  fadeTime: 2
+  droneMaxVolume: 0.5
+  heartbeatMaxVolume: 0.6
+  bgmVolumeHigh: 0.8
+  lowPassCutoff: 2500
+  pitchWobble: 0.02
+  pitchPeriod: 3
+  footstepLoopEnd: 2.8
+  debugSuspicion: -1
