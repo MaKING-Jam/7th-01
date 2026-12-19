@@ -1,0 +1,135 @@
+﻿using System.Collections;
+using UnityEngine;
+
+public class MapTransitionManager : MonoBehaviour
+{
+    public static MapTransitionManager I { get; private set; }
+
+    [Header("전환 설정")]
+    [SerializeField] private CanvasGroup fadePanel;
+    [SerializeField] private GameObject currentArea;
+    [SerializeField] private float fadeDuration = 0.2f;
+
+    public GameObject CurrentArea => currentArea;
+
+    private bool isTransitioning;
+
+    private void Awake()
+    {
+        I = this;
+
+        fadePanel.alpha = 0f;
+        fadePanel.blocksRaycasts = false;
+
+        if (currentArea != null)
+        {
+            currentArea.SetActive(true);
+        }
+    }
+
+    public void MoveTo(PlayerController player, GameObject destinationArea, Vector2 destinationPosition, Transform spawnPoint)
+    {
+        if (isTransitioning || player == null || destinationArea == null)
+        {
+            return;
+        }
+
+        if (GameState.I.InputLocked || GameState.I.InDialogue)
+        {
+            return;
+        }
+
+        if (RitualManager.I != null && RitualManager.I.IsActive)
+        {
+            return;
+        }
+
+        if (destinationArea != currentArea && spawnPoint == null)
+        {
+            Debug.LogWarning("SpawnPoint를 설정해주세요.");
+            return;
+        }
+
+        StartCoroutine(TransitionRoutine(player, destinationArea, destinationPosition, spawnPoint));
+    }
+
+    private IEnumerator TransitionRoutine(PlayerController player, GameObject destinationArea, Vector2 destinationPosition, Transform spawnPoint)
+    {
+        isTransitioning = true;
+        GameState.I.InputLocked = true;
+        fadePanel.blocksRaycasts = true;
+
+        yield return StartCoroutine(Fade(0f, 1f));
+
+        bool sameArea = currentArea == destinationArea;
+
+        Vector2 oldPosition = destinationArea.transform.position;
+
+        destinationArea.transform.position = new Vector3(destinationPosition.x, destinationPosition.y, destinationArea.transform.position.z);
+
+        if (!sameArea)
+        {
+            if (currentArea != null)
+            {
+                currentArea.SetActive(false);
+            }
+
+            destinationArea.SetActive(true);
+            currentArea = destinationArea;
+        }
+
+        Rigidbody2D rb = player.GetComponent<Rigidbody2D>();
+
+        rb.velocity = Vector2.zero;
+
+        if (spawnPoint != null)
+        {
+            rb.position = spawnPoint.position;
+        }
+        else if (sameArea)
+        {
+            Vector2 offset = destinationPosition - oldPosition;
+
+            rb.position += offset;
+        }
+
+        Physics2D.SyncTransforms();
+
+        yield return StartCoroutine(Fade(1f, 0f));
+
+        fadePanel.blocksRaycasts = false;
+        GameState.I.InputLocked = false;
+        isTransitioning = false;
+    }
+
+    private IEnumerator Fade(float start, float end)
+    {
+        float elapsed = 0f;
+
+        while (elapsed < fadeDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+
+            fadePanel.alpha = Mathf.Lerp(start, end, Mathf.Clamp01(elapsed / fadeDuration));
+
+            yield return null;
+        }
+
+        fadePanel.alpha = end;
+    }
+
+    private void OnDestroy()
+    {
+        if (I == this)
+        {
+            if (isTransitioning && GameState.I != null)
+            {
+                GameState.I.InputLocked = false;
+            }
+
+            I = null;
+        }
+    }
+
+    
+}
