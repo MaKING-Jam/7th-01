@@ -1,16 +1,18 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 
 /// <summary>배경음 종류. 파일 이름 BGM_xxx 와 짝지어짐 (EndingEscape → BGM_ending_escape).</summary>
-public enum Bgm { None, Title, Village, Meeting, EndingEscape, EndingSacrifice }
+public enum Bgm { None, Title, Village, Meeting, FinalClap, EndingEscape, EndingSacrifice }
 
 /// <summary>효과음 종류. 파일 이름 SFX_xxx 와 짝지어짐 (CandleOut → SFX_candle_out).</summary>
 public enum Sfx
 {
     Awaken, Bell, CandleOut, Caught, ClapCrowd, ClapSingle, ClueGet, DroneSuspicion,
-    Footstep, GaugeBreak, Heartbeat, Hide, Morning, Objection, Select, Suspicion, Text, Wrong
+    Footstep, GaugeBreak, Heartbeat, Hide, Morning, Objection, Select, Suspicion, Text, Wrong,
+    IntroRoom, PhoneNotify, IntroHarbor, IntroBoat   // 납치 인트로 (Room·Harbor·Boat는 PlayAmbience로 반복)
 }
 
 /// <summary>
@@ -56,6 +58,8 @@ public class AudioManager : MonoBehaviour
     };
 
     AudioSource bgm, drone, heartbeat, footstep, sfx;
+    AudioSource ambA, ambB;      // 인트로 환경음 교차 페이드용 2개
+    Coroutine ambFade;
     AudioLowPassFilter lowPass;
     readonly Dictionary<Bgm, AudioClip> bgmClips = new Dictionary<Bgm, AudioClip>();
     readonly Dictionary<Sfx, AudioClip> sfxClips = new Dictionary<Sfx, AudioClip>();
@@ -95,6 +99,8 @@ public class AudioManager : MonoBehaviour
         heartbeat = MakeSource("Heartbeat", true);
         footstep = MakeSource("Footstep", false); // 반복은 Update에서 직접 (끝 무음 건너뛰기)
         sfx = MakeSource("SFX", false);
+        ambA = MakeSource("AmbienceA", true);
+        ambB = MakeSource("AmbienceB", true);
 
         lowPass = bgm.gameObject.AddComponent<AudioLowPassFilter>();
         lowPass.cutoffFrequency = NoFilterCutoff;
@@ -176,6 +182,57 @@ public class AudioManager : MonoBehaviour
         if (clip == null) return;
         float baseVolume = SfxVolume.TryGetValue(type, out var v) ? v : 1f;
         sfx.PlayOneShot(clip, baseVolume * volumeScale);
+    }
+
+    /// <summary>
+    /// 반복 환경음 교체 (인트로 컷 배경음: IntroRoom / IntroHarbor / IntroBoat).
+    /// 이전 소리는 fadeSeconds 동안 줄고 새 소리는 같은 시간 동안 커짐. 같은 소리면 무시.
+    /// 인트로엔 BGM이 없으니 인트로 시작 때 StopBgm()도 같이 호출.
+    /// </summary>
+    public void PlayAmbience(Sfx type, float fadeSeconds = 1f)
+    {
+        var clip = GetClip(type);
+        if (clip == null) return;
+        if (ambA.isPlaying && ambA.clip == clip) return;
+
+        // A를 항상 "지금 나오는 쪽"으로 유지: 기존 A → B로 넘기고 A에 새 소리
+        (ambA, ambB) = (ambB, ambA);
+        ambA.clip = clip;
+        ambA.volume = 0f;
+        ambA.Play();
+        StartAmbienceFade(1f, fadeSeconds);
+    }
+
+    /// <summary>환경음 끄기 (인트로 끝날 때). fadeSeconds 동안 줄어든 뒤 정지.</summary>
+    public void StopAmbience(float fadeSeconds = 1f)
+    {
+        (ambA, ambB) = (ambB, ambA);   // 지금 나오는 쪽을 B로 보내서 줄이기만 함
+        ambA.Stop();
+        ambA.clip = null;
+        StartAmbienceFade(0f, fadeSeconds);
+    }
+
+    void StartAmbienceFade(float targetA, float seconds)
+    {
+        if (ambFade != null) StopCoroutine(ambFade);
+        ambFade = StartCoroutine(AmbienceFade(targetA, seconds));
+    }
+
+    /// <summary>A는 targetA까지 올리고 B는 0까지 내림. 끝나면 B 정지.</summary>
+    IEnumerator AmbienceFade(float targetA, float seconds)
+    {
+        float startA = ambA.volume, startB = ambB.volume;
+        for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+        {
+            float k = t / seconds;
+            ambA.volume = Mathf.Lerp(startA, targetA, k);
+            ambB.volume = Mathf.Lerp(startB, 0f, k);
+            yield return null;
+        }
+        ambA.volume = targetA;
+        ambB.volume = 0f;
+        ambB.Stop();
+        ambFade = null;
     }
 
     /// <summary>
