@@ -288,7 +288,7 @@ public class DialogueSystem : MonoBehaviour
     {
         // 기본 출력 설정 초기화
         currentSpeed = typingSpeed;
-        instantTyping = false;
+        instantTyping = true;
         bodyText.fontSize = baseFontSize;
 
         bodyText.color = line.type == "system" ? new Color32(201, 160, 106, 255) : new Color32(242, 236, 223, 255);
