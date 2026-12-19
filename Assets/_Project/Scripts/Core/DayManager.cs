@@ -109,4 +109,20 @@ public class DayManager : MonoBehaviour
         ChiefAwayChanged?.Invoke(away);
         Debug.Log(away ? "[Day] 이장님 자리 비움" : "[Day] 이장님 복귀");
     }
+
+    public bool BeginNextDay()
+    {
+        GameState gs = GameState.I;
+
+        if (!dayEnded || gs.Day >= lastDay)
+        {
+            return false;
+        }
+
+        dayEnded = false;
+
+        gs.StartDay(gs.Day + 1, daySeconds);
+
+        return true;
+    }
 }

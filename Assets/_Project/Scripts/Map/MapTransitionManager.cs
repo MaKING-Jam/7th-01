@@ -17,6 +17,7 @@ public class MapTransitionManager : MonoBehaviour
     public bool IsIndoors => currentArea != null && (outsideArea != null ? currentArea != outsideArea : currentArea.name != "Outside");
 
     private bool isTransitioning;
+    public bool IsTransitioning => isTransitioning;
 
     private void Awake()
     {
@@ -31,8 +32,13 @@ public class MapTransitionManager : MonoBehaviour
         }
     }
 
-    public void MoveTo(PlayerController player, GameObject destinationArea, Vector2 destinationPosition, Transform spawnPoint)
+    public void MoveTo(PlayerController player, GameObject destinationArea, Vector2 destinationPosition, Transform spawnPoint, bool meetingTransition = false, System.Action onBlack = null)
     {
+        if (!meetingTransition && DayMeetingController.I != null && DayMeetingController.I.IsRunning)
+        {
+            return;
+        }
+
         if (isTransitioning || player == null || destinationArea == null)
         {
             return;
@@ -54,16 +60,18 @@ public class MapTransitionManager : MonoBehaviour
             return;
         }
 
-        StartCoroutine(TransitionRoutine(player, destinationArea, destinationPosition, spawnPoint));
+        StartCoroutine(TransitionRoutine(player, destinationArea, destinationPosition, spawnPoint, onBlack));
     }
 
-    private IEnumerator TransitionRoutine(PlayerController player, GameObject destinationArea, Vector2 destinationPosition, Transform spawnPoint)
+    private IEnumerator TransitionRoutine(PlayerController player, GameObject destinationArea, Vector2 destinationPosition, Transform spawnPoint, System.Action onBlack)
     {
         isTransitioning = true;
         GameState.I.InputLocked = true;
         fadePanel.blocksRaycasts = true;
 
         yield return StartCoroutine(Fade(0f, 1f));
+
+        onBlack?.Invoke();
 
         bool sameArea = currentArea == destinationArea;
 
