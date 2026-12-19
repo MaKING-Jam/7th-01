@@ -2,6 +2,7 @@
 // Village의 기존 빈집/출입문/대화 시스템을 재사용하므로 Village.unity 수정 불필요.
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -193,6 +194,30 @@ public sealed class OpeningWakeSequence : MonoBehaviour
     {
         segmentCompleted = false;
         if (dialogueSystem == null || state == null) yield break;
+
+        // 빈집의 눈뜨기/정 씨 등장/바깥 안내/의식 종료는 이미 화면에서 진행된다.
+        // 해당 지문은 대사창에서 반복하지 않는다. 국그릇 지문만 요청에 따라 유지.
+        var visible = new List<DialogueLine>();
+        foreach (var line in part)
+        {
+            if (line == null) continue;
+            bool keepBowl = line.type == "narration" &&
+                (line.text ?? "").Contains("국그릇을 들고 들어온다");
+            if (IntroCutscene.IsStandaloneStage(line) && !keepBowl) continue;
+            var display = IntroCutscene.OpeningDisplayLine(line);
+            if (!string.IsNullOrEmpty(display.text)) visible.Add(display);
+        }
+
+        if (visible.Count == 0)
+        {
+            // 광장에 나오거나 의식이 끝난 모습만 잠시 보여 주고, Z 입력 없이 이어진다.
+            AcquireMotionLock();
+            yield return new WaitForSecondsRealtime(0.65f);
+            segmentCompleted = true;
+            yield break;
+        }
+        part = visible.ToArray();
+
         // 기존 DialogueSystem은 InputLocked가 false여야 Z를 읽는다.
         ReleaseMotionLock();
 
