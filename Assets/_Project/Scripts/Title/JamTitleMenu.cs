@@ -2,30 +2,40 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using UnityEngine.Events;
 using TMPro;
 
 public sealed class JamTitleMenu : MonoBehaviour
 {
     [SerializeField] private TMP_Text label;
+    [SerializeField] private TMP_Text quitLabel;
     [SerializeField] private string nextScene = "Village";
 
     private Button startButton;
+    private Button quitButton;
     private bool loading;
 
     private void Awake()
     {
-        // 박스 이미지는 없고, 흰색 갈무리 텍스트 자체가 클릭/호버 대상이다.
         if (label == null) label = GetComponentInChildren<TMP_Text>(true);
-        if (label != null)
-        {
-            label.color = Color.white;
-            label.raycastTarget = true;
-        }
+        startButton = SetupTextButton(label, StartGame);
+        quitButton = SetupTextButton(quitLabel, QuitGame);
+    }
 
-        startButton = GetComponent<Button>();
-        if (startButton == null) startButton = gameObject.AddComponent<Button>();
-        startButton.targetGraphic = label;
-        startButton.transition = Selectable.Transition.ColorTint;
+    private static Button SetupTextButton(TMP_Text text, UnityAction onClick)
+    {
+        // 두 메뉴는 박스 없이 흰색 텍스트만 클릭하는 방식.
+        if (text == null)
+        {
+            Debug.LogError("[Title] 메뉴 글자 연결이 누락되었습니다.");
+            return null;
+        }
+        text.color = Color.white;
+        text.raycastTarget = true;
+        var button = text.GetComponent<Button>();
+        if (button == null) button = text.gameObject.AddComponent<Button>();
+        button.targetGraphic = text;
+        button.transition = Selectable.Transition.ColorTint;
         var colors = ColorBlock.defaultColorBlock;
         colors.normalColor = Color.white;
         colors.highlightedColor = Color.white;
@@ -33,11 +43,12 @@ public sealed class JamTitleMenu : MonoBehaviour
         colors.pressedColor = new Color(1f, 1f, 1f, 0.65f);
         colors.disabledColor = new Color(1f, 1f, 1f, 0.5f);
         colors.fadeDuration = 0.08f;
-        startButton.colors = colors;
-        var navigation = startButton.navigation;
+        button.colors = colors;
+        var navigation = button.navigation;
         navigation.mode = Navigation.Mode.None;
-        startButton.navigation = navigation;
-        startButton.onClick.AddListener(StartGame);
+        button.navigation = navigation;
+        button.onClick.AddListener(onClick);
+        return button;
     }
 
     private void Start()
@@ -62,6 +73,7 @@ public sealed class JamTitleMenu : MonoBehaviour
         }
         loading = true;
         if (startButton != null) startButton.interactable = false;
+        if (quitButton != null) quitButton.interactable = false;
         AudioManager.I?.Play(Sfx.Select);
         GameState.I?.ResetForNewGame();
         // 현재는 Village로 진입하면 기존 인트로 자동 재생. 중간 씬 추가 시
@@ -69,8 +81,24 @@ public sealed class JamTitleMenu : MonoBehaviour
         SceneManager.LoadScene(nextScene, LoadSceneMode.Single);
     }
 
+    public void QuitGame()
+    {
+        if (loading) return;
+        loading = true;
+        AudioManager.I?.StopBgm();
+        AudioManager.I?.StopAmbience(0f);
+#if UNITY_EDITOR
+        // Editor에서는 앱 종료 대신 Play 모드를 나간다.
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        // WebGL은 Unity 플레이어만 종료하며 브라우저 페이지 자체는 유지된다.
+        Application.Quit();
+#endif
+    }
+
     private void OnDestroy()
     {
         if (startButton != null) startButton.onClick.RemoveListener(StartGame);
+        if (quitButton != null) quitButton.onClick.RemoveListener(QuitGame);
     }
 }
