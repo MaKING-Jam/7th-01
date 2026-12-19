@@ -31,7 +31,17 @@ public class EndingController : MonoBehaviour
         if (endCard != null) endCard.SetActive(false);
         ShowBg(null);
 
-        EndingType ending = useDebugEnding ? debugEnding : EndingRouter.Result;
+        // 회의/마지막 박수에서 전달한 실제 결과는 Inspector의 테스트 값보다 반드시 우선한다.
+        if (!EndingRouter.TryConsumeResult(out EndingType ending))
+        {
+#if UNITY_EDITOR
+            // Ending 씬을 직접 Play한 경우에만 테스트용 엔딩을 허용한다.
+            ending = useDebugEnding ? debugEnding : EndingRouter.Result;
+#else
+            ending = EndingRouter.Result;
+#endif
+        }
+        Debug.Log($"[Ending] 재생 시작: {ending}");
         StartCoroutine(Run(ending));
     }
 
