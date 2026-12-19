@@ -223,6 +223,20 @@
    ]
   }
  ],
+ "tutorial_exit": [
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "자, 밖으로 나와요. 마을을 보여 드릴게요.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "방향키로 문을 향해 걸어 나가세요.",
+   "type": "system"
+  }
+ ],
  "tutorial_before": [
   {
    "speaker": "",
@@ -242,6 +256,32 @@
    "speaker": "",
    "portrait": null,
    "text": "방향키로 이장님 집 쪽을 보고, Space를 누르세요.",
+   "type": "system"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "방향키를 짧게 눌러 방향만 바꾸세요. 실전 의식 중 길게 눌러 이동하면 의심이 올라요.",
+   "type": "system"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "실전에서는 첫 박수부터 1.5초 안에 Space를 한 번 눌러야 해요. 연습은 6초이고 실패해도 괜찮아요.",
+   "type": "system"
+  }
+ ],
+ "tutorial_retry": [
+  {
+   "speaker": "정 씨",
+   "portrait": "jeong",
+   "text": "처음이니까 괜찮아요. 방향을 먼저 맞추고 제때 박수를 쳐 봐요.",
+   "type": "line"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "표시되는 방향키를 짧게 누른 뒤 Space를 한 번 누르세요.",
    "type": "system"
   }
  ],

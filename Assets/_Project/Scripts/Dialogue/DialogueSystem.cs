@@ -65,6 +65,15 @@ public class DialogueSystem : MonoBehaviour
     // 기본 목표/키 HUD는 마을 탐색 전용. Ending의 대사 프리팹은 대화할 때만 켠다.
     private bool ShowsExplorationHud => gameObject.scene.name == "Village";
     private const string IdleHint = "목표: 마을을 둘러보고 단서를 찾기\n방향키 이동    Z 대화·조사    Space 박수\nE 인벤토리 선택 모드    방향키 아이템 선택";
+    private string tutorialHint;
+    private string CurrentIdleHint => string.IsNullOrEmpty(tutorialHint) ? IdleHint : tutorialHint;
+
+    // 연습 중에는 기존 대사창 자리의 기본 안내를 교체한다. 실제 대사를 덮어쓰지 않는다.
+    public void SetTutorialHint(string hint)
+    {
+        tutorialHint = hint;
+        if (ShowsExplorationHud && !IsPlaying && isActiveAndEnabled) ShowIdleHud();
+    }
 
     private void Awake()
     {
@@ -246,7 +255,7 @@ public class DialogueSystem : MonoBehaviour
             if (dialogueRoot != null && bodyText != null &&
                 (!dialogueRoot.activeSelf || !bodyText.gameObject.activeSelf ||
                  (dialogueBox != null && !dialogueBox.gameObject.activeSelf) ||
-                 !bodyText.enabled || bodyText.text != IdleHint ||
+                 !bodyText.enabled || bodyText.text != CurrentIdleHint ||
                  (idlePortrait != null && (!portrait.gameObject.activeSelf ||
                      !portrait.enabled || portrait.sprite != idlePortrait))))
                 ShowIdleHud();
@@ -500,7 +509,7 @@ public class DialogueSystem : MonoBehaviour
         // 대사창 안의 여유 공간까지 사용하되 대화가 시작되면 원래 크기로 복원된다.
         bodyText.rectTransform.sizeDelta = new Vector2(baseBodySize.x, Mathf.Max(baseBodySize.y, 45f));
         bodyText.overflowMode = TextOverflowModes.Overflow;
-        bodyText.text = IdleHint;
+        bodyText.text = CurrentIdleHint;
         bodyText.fontSize = Mathf.Min(baseFontSize, 9f);
         bodyText.color = GameTextPalette.BlueGray;
         bodyText.pageToDisplay = 1;

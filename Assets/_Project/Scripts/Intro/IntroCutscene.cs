@@ -12,6 +12,7 @@ using UnityEngine.UI;
 public sealed class IntroCutscene : MonoBehaviour
 {
     [SerializeField] private Sprite room;
+    [SerializeField] private Sprite harbor;
     [SerializeField] private Sprite boat;
     [SerializeField] private Sprite dialogueBox;
     [SerializeField] private TMP_FontAsset font;
@@ -321,7 +322,9 @@ public sealed class IntroCutscene : MonoBehaviour
         AudioManager.I?.StopBgm();
         AudioManager.I?.SetWalking(false);
 
-        var images = new Sprite[] { room, boat, boat, null };
+        if (harbor == null) harbor = Resources.Load<Sprite>("Intro/BG_Opening_01_5");
+        if (harbor == null) Debug.LogWarning("[Intro] 항구 그림 누락. 기존 배 컷으로 대체합니다.");
+        var images = new Sprite[] { room, harbor != null ? harbor : boat, boat, null };
         for (int cut = 0; cut < cuts.Length; cut++)
         {
             dialogue.gameObject.SetActive(false);
