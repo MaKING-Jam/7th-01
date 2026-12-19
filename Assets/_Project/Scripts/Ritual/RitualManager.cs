@@ -101,7 +101,10 @@ public class RitualManager : MonoBehaviour
 
     private void Update()
     {
-        if (IsActive || OpeningTutorialActive || GameState.I == null)
+        // 회의 중 Space는 소지품 검사와 명시적 의식만 읽는다.
+        // 자동 마을 의식 및 엇박 페널티가 회의와 겹치지 않게 한다.
+        if (IsActive || OpeningTutorialActive || GameState.I == null ||
+            (DayMeetingController.I != null && DayMeetingController.I.IsRunning))
         {
             return;
         }
@@ -166,13 +169,22 @@ public class RitualManager : MonoBehaviour
     {
         if (OpeningTutorialActive || (MapTransitionManager.I != null && MapTransitionManager.I.IsIndoors))
         {
+            onEnded?.Invoke(false);
             return;
         }
 
-        if (IsActive || player == null || markers.Length == 0) return;
+        if (IsActive || player == null || markers == null || markers.Length == 0 || GameState.I == null)
+        {
+            onEnded?.Invoke(false);
+            return;
+        }
 
         LandmarkMarker target = PickMarker(forced);
-        if (target == null) return;
+        if (target == null)
+        {
+            onEnded?.Invoke(false);
+            return;
+        }
 
         endedCallback = onEnded;
         StartCoroutine(RitualRoutine(target));
@@ -183,7 +195,73 @@ public class RitualManager : MonoBehaviour
     /// Hall 씬 이장님 자리에 ChiefHouse 마커가 있어야 함.
     /// A 사용 예: RitualManager.I.TriggerClosingClap(ok => DialogueSystem.I.TryPlay("day_meeting_close_after", NextDay));
     /// </summary>
-    public void TriggerClosingClap(System.Action<bool> onEnded) => TriggerRitual(Landmark.ChiefHouse, onEnded);
+    public void TriggerClosingClap(System.Action<bool> onEnded)
+    {
+        Transform chief = DayMeetingController.I != null ? DayMeetingController.I.MeetingChief : null;
+        if (chief == null && markers != null)
+        {
+            var marker = PickMarker(Landmark.ChiefHouse);
+            if (marker != null && marker.gameObject.activeInHierarchy) chief = marker.transform;
+        }
+        TriggerClosingClap(chief, onEnded);
+    }
+
+    /// <summary>실내 회의의 실제 이장님을 보며 삼박. 기존 탐색 의식은 그대로 둔다.</summary>
+    public void TriggerClosingClap(Transform chief, System.Action<bool> onEnded)
+    {
+        if (chief == null || player == null || GameState.I == null ||
+            IsActive || OpeningTutorialActive || GameState.I.InputLocked || GameState.I.InDialogue)
+        {
+            Debug.LogWarning("[Ritual] 회의 삼박 의식을 시작할 수 없습니다.");
+            // 회의 코루틴이 영원히 완료를 기다리지 않도록 실패도 전달.
+            onEnded?.Invoke(false);
+            return;
+        }
+        StartCoroutine(ClosingClapRoutine(chief, onEnded));
+    }
+
+    private IEnumerator ClosingClapRoutine(Transform chief, System.Action<bool> onEnded)
+    {
+        IsActive = true;
+        var gs = GameState.I;
+        Dir correct = SnapToDir(chief.position - player.transform.position);
+        GameEvents.RaiseRitualStarted(Landmark.ChiefHouse);
+
+        int presses = 0, nextClap = 0;
+        bool wrongDirection = false, moved = false;
+        float interval = Mathf.Max(0.1f, clapInterval);
+        float duration = interval * 3f;
+        float elapsed = 0f;
+        while (elapsed < duration && gs != null && player != null)
+        {
+            while (nextClap < 3 && elapsed >= nextClap * interval)
+            {
+                Clapped?.Invoke(nextClap);
+                nextClap++;
+            }
+            if (Input.GetKeyDown(KeyCode.Space) && presses < 3)
+            {
+                player.GetComponent<PlayerAnimation>()?.PlayClap();
+                AudioManager.I?.Play(Sfx.ClapSingle);
+                presses++;
+                if (player.Facing != correct) wrongDirection = true;
+            }
+            if (player.IsMoving) moved = true;
+            yield return null;
+            elapsed += Time.deltaTime;
+        }
+
+        bool success = gs != null && player != null && presses == 3 && !wrongDirection;
+        if (gs != null)
+        {
+            gs.AddSuspicion(success ? successDelta : failDelta);
+            if (moved) gs.AddSuspicion(moveDelta);
+        }
+        IsActive = false;
+        GameEvents.RaiseRitualEnded(success);
+        ResetTimer();
+        onEnded?.Invoke(success);
+    }
 
     private System.Action<bool> endedCallback;
 
