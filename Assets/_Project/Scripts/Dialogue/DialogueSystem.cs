@@ -40,6 +40,9 @@ public class DialogueSystem : MonoBehaviour
 
     private bool ritualActive;
     private bool instantTyping;
+    private bool useOpeningTyping;
+    private bool playTypingSound;
+    private float nextTypingSound;
     private float baseFontSize;
     private float currentSpeed;
     private float visibleChars;
@@ -49,6 +52,16 @@ public class DialogueSystem : MonoBehaviour
     private int pageEnd;
 
     private Action onComplete;
+    private Sprite idlePortrait;
+    private TMP_Text idleLocation;
+    private GameObject nameTag;
+    private CanvasGroup portraitFade, nameFade, bodyFade, nameTagFade;
+    private const float HudFadeSeconds = 0.15f;
+    private float hudFadeProgress = 1f;
+    private Vector3 portraitBaseScale;
+    // 기본 목표/키 HUD는 마을 탐색 전용. Ending의 대사 프리팹은 대화할 때만 켠다.
+    private bool ShowsExplorationHud => gameObject.scene.name == "Village";
+    private const string IdleHint = "목표: 마을을 둘러보고 단서를 찾기\n방향키 이동    Z 대화·조사\nSpace 박수    E 단서 선택";
 
     private void Awake()
     {
@@ -67,25 +80,62 @@ public class DialogueSystem : MonoBehaviour
         bodyText.enableWordWrapping = true;
         bodyText.overflowMode = TextOverflowModes.Page;
 
-        dialogueRoot.SetActive(false);
+        // 기존 Village 씬의 UI를 재사용. 에셋 참조는 Resources의 설정 에셋에서 가져온다.
+        var art = Resources.Load<DialogueHudArt>("DialogueHudArt");
+        if (art != null) idlePortrait = art.IdlePortrait;
+        // 원본 에셋 참조가 로컬 임포트에서 끊겨도 직접 Resources로 로드할 수 있게 보완.
+        if (idlePortrait == null) idlePortrait = Resources.Load<Sprite>("UI_PortraitIdle");
+        if (idlePortrait == null)
+        {
+            var tex = Resources.Load<Texture2D>("UI_PortraitIdle");
+            if (tex != null)
+                idlePortrait = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
+                    new Vector2(0.5f, 0.5f), 16f);
+        }
+        if (idlePortrait == null)
+            Debug.LogWarning("[DialogueHUD v2] UI_PortraitIdle sprite missing.");
+        else Debug.Log("[DialogueHUD v2] Idle icon loaded: " + idlePortrait.name);
+
+        portraitBaseScale = portrait.rectTransform.localScale;
+        portraitBaseScale.x = Mathf.Abs(portraitBaseScale.x);
+        portraitFade = GetFadeGroup(portrait.gameObject);
+        nameFade = GetFadeGroup(nameText.gameObject);
+        bodyFade = GetFadeGroup(bodyText.gameObject);
+
+        var tag = dialogueBox != null ? dialogueBox.Find("NameTag") : null;
+        if (tag != null)
+        {
+            nameTag = tag.gameObject;
+            nameTagFade = GetFadeGroup(nameTag);
+        }
+
+        if (ShowsExplorationHud) CreateIdleLocation();
+        ShowIdleHud();
     }
 
     private void OnEnable()
     {
         GameEvents.RitualStarted += OnRitualStarted;
         GameEvents.RitualEnded += OnRitualEnded;
+        GameEvents.VillagerAwakened += OnVillagerAwakened;
+        if (I == this && !IsPlaying) ShowIdleHud();
     }
 
     private void OnDisable()
     {
         GameEvents.RitualStarted -= OnRitualStarted;
         GameEvents.RitualEnded -= OnRitualEnded;
+        GameEvents.VillagerAwakened -= OnVillagerAwakened;
 
         ritualActive = false;
 
         if (IsPlaying)
         {
             EndDialogue(false);
+        }
+        else if (I == this && dialogueRoot != null)
+        {
+            dialogueRoot.SetActive(false);
         }
     }
 
@@ -130,6 +180,12 @@ public class DialogueSystem : MonoBehaviour
 
     public bool PlayLines(DialogueLine[] lines, Action completed = null)
     {
+        return PlayLines(lines, completed, false);
+    }
+
+    // 기존 호출자의 연출은 그대로 유지. 빈집 오프닝만 타이핑/사운드 사용.
+    public bool PlayLines(DialogueLine[] lines, Action completed, bool openingTyping)
+    {
         if (IsPlaying || lines == null || !isActiveAndEnabled)
         {
             return false;
@@ -143,6 +199,7 @@ public class DialogueSystem : MonoBehaviour
         }
 
         currentLines = lines;
+        useOpeningTyping = openingTyping;
         currnetIndex = 0;
         onComplete = completed;
 
@@ -152,15 +209,41 @@ public class DialogueSystem : MonoBehaviour
         GameState.I.InDialogue = true;
 
         dialogueRoot.SetActive(true);
+        if (idleLocation != null) idleLocation.gameObject.SetActive(false);
 
         ShowLine();
+        // 테두리는 그대로 두고 초상화·이름표·본문만 0.15초 페이드인.
+        hudFadeProgress = 0f;
+        SetHudContentAlpha(0f);
 
         return true;
     }
 
     void Update()
     {
-        if(!IsPlaying || ritualActive || GameState.I.InputLocked)
+        if (hudFadeProgress < 1f)
+        {
+            hudFadeProgress = Mathf.Clamp01(hudFadeProgress + Time.unscaledDeltaTime / HudFadeSeconds);
+            SetHudContentAlpha(hudFadeProgress);
+        }
+
+        if (!IsPlaying)
+        {
+            if (!ShowsExplorationHud) return;
+            // 다른 초기화/컷신에서 기본 UI를 껐더라도 탐색 상태에 들어오면 복원.
+            // 대화 상태에는 절대 기본 화면을 덮어쓰지 않는다.
+            if (dialogueRoot != null && bodyText != null &&
+                (!dialogueRoot.activeSelf || !bodyText.gameObject.activeSelf ||
+                 (dialogueBox != null && !dialogueBox.gameObject.activeSelf) ||
+                 !bodyText.enabled || bodyText.text != IdleHint ||
+                 (idlePortrait != null && (!portrait.gameObject.activeSelf ||
+                     !portrait.enabled || portrait.sprite != idlePortrait))))
+                ShowIdleHud();
+            else UpdateIdleLocation();
+            return;
+        }
+
+        if (ritualActive || GameState.I == null || GameState.I.InputLocked)
         {
             return;
         }
@@ -193,17 +276,26 @@ public class DialogueSystem : MonoBehaviour
                 return;
             }
 
-            if(visibleChars < pageEnd)
+            // Z 입력은 문장 완성 또는 페이지 이동만 처리한다.
+            return;
+        }
+
+        // 키를 누르지 않아도 타이핑이 진행되도록 (오프닝 opt-in에만 해당).
+        if(visibleChars < pageEnd)
+        {
+            int previousVisible = Mathf.FloorToInt(visibleChars);
+            visibleChars = Mathf.Min(pageEnd, visibleChars + currentSpeed * Time.unscaledDeltaTime);
+            bodyText.maxVisibleCharacters = Mathf.FloorToInt(visibleChars);
+
+            if(playTypingSound && Mathf.FloorToInt(visibleChars) > previousVisible &&
+                Time.unscaledTime >= nextTypingSound)
             {
-                visibleChars = Mathf.Min(pageEnd, visibleChars + currentSpeed * Time.unscaledDeltaTime);
-
-                bodyText.maxVisibleCharacters = Mathf.FloorToInt(visibleChars);
-
-                if(visibleChars >= pageEnd)
-                {
-                    CompletePage();
-                }
+                AudioManager.I?.Play(Sfx.Text);
+                nextTypingSound = Time.unscaledTime + 0.10f;
             }
+
+            if(visibleChars >= pageEnd)
+                CompletePage();
         }
     }
 
@@ -212,7 +304,9 @@ public class DialogueSystem : MonoBehaviour
         DialogueLine line = currentLines[currnetIndex];
 
         nameText.text = line.speaker;
-        nameText.gameObject.SetActive(!string.IsNullOrEmpty(line.speaker));
+        bool hasSpeaker = !string.IsNullOrEmpty(line.speaker);
+        nameText.gameObject.SetActive(hasSpeaker);
+        if (nameTag != null) nameTag.SetActive(hasSpeaker);
 
         ShowPortrait(line);
 
@@ -258,6 +352,7 @@ public class DialogueSystem : MonoBehaviour
         }
 
         visibleChars = instantTyping ? pageEnd : first;
+        nextTypingSound = Time.unscaledTime;
 
         bodyText.maxVisibleCharacters = Mathf.FloorToInt(visibleChars);
         nextIndicator.SetActive(visibleChars >= pageEnd);
@@ -271,18 +366,154 @@ public class DialogueSystem : MonoBehaviour
         nextIndicator.SetActive(true);
     }
 
+    private static string ResolvePortraitId(DialogueLine line)
+    {
+        // 일부 '나' 대사의 portrait 값이 null이다. 화자 이름으로 누락된 ID를 보완.
+        if (line.speaker == "나") return "player";
+        if (!string.IsNullOrEmpty(line.portrait)) return line.portrait;
+        switch (line.speaker)
+        {
+            case "정 씨": return "jeong";
+            case "최 씨": return "choi";
+            case "박 씨": return "park";
+            case "한 씨": return "han";
+            case "이장님": return "chief";
+            default: return null;
+        }
+    }
+
     private void ShowPortrait(DialogueLine line)
     {
-        string id = line.portrait;
+        string id = ResolvePortraitId(line);
         Sprite sprite = GetPortrait(id);
 
-        bool flip = line.speaker == "나" || id == "player" || (!string.IsNullOrEmpty(id) && GameState.I.Awakened.Contains(id));
+        // 실제 Portrait_player.png는 이미 왼쪽을 향한다.
+        // 다시 반전하면 오른쪽을 보게 되므로 주인공은 원본을 유지한다.
+        // 오른쪽을 바라보는 신도 이미지는 깨어났을 때만 반전한다.
+        bool flip = id != null && id != "player" &&
+            GameState.I != null && GameState.I.Awakened.Contains(id);
 
-        portrait.gameObject.SetActive(sprite != null);
-        portrait.sprite = sprite;
+        // 지문처럼 화자 초상화가 없는 줄도 빈칸이 아니라 문양으로 유지.
+        Sprite display = sprite != null ? sprite : (ShowsExplorationHud ? idlePortrait : null);
+        portrait.sprite = display;
+        portrait.enabled = true;
+        portrait.color = Color.white;
         portrait.preserveAspect = true;
+        portrait.gameObject.SetActive(display != null);
 
-        portrait.rectTransform.localScale = flip ? new Vector3(-1, 1, 1) : Vector3.one;
+        Vector3 scale = portraitBaseScale;
+        scale.x *= flip && sprite != null ? -1f : 1f;
+        portrait.rectTransform.localScale = scale;
+        portrait.SetAllDirty();
+    }
+
+    private void OnVillagerAwakened(string id)
+    {
+        // 깨어나는 이벤트가 현재 대사 중 발생했어도 즉시 방향을 갱신한다.
+        if (IsPlaying && currentLines != null && currnetIndex < currentLines.Length &&
+            ResolvePortraitId(currentLines[currnetIndex]) == id)
+            ShowPortrait(currentLines[currnetIndex]);
+    }
+
+    private static CanvasGroup GetFadeGroup(GameObject obj)
+    {
+        var group = obj.GetComponent<CanvasGroup>();
+        return group != null ? group : obj.AddComponent<CanvasGroup>();
+    }
+
+    private void SetHudContentAlpha(float alpha)
+    {
+        if (portraitFade != null) portraitFade.alpha = alpha;
+        if (nameFade != null) nameFade.alpha = alpha;
+        if (bodyFade != null) bodyFade.alpha = alpha;
+        if (nameTagFade != null) nameTagFade.alpha = alpha;
+    }
+
+    private void CreateIdleLocation()
+    {
+        // 100x100 UI_PortraitIdle 그림의 아래 20px 여백에만 장소명 배치.
+        idleLocation = Instantiate(nameText, portrait.rectTransform, false);
+        idleLocation.name = "IdleLocation";
+        idleLocation.raycastTarget = false;
+        idleLocation.alignment = TextAlignmentOptions.Center;
+        idleLocation.enableAutoSizing = true;
+        idleLocation.fontSize = 10f;
+        idleLocation.fontSizeMin = 7f;
+        idleLocation.fontSizeMax = 10f;
+        idleLocation.enableWordWrapping = false;
+        idleLocation.overflowMode = TextOverflowModes.Ellipsis;
+        idleLocation.color = new Color32(182, 187, 195, 255);
+
+        var rect = idleLocation.rectTransform;
+        rect.anchorMin = new Vector2(0f, 0f);
+        rect.anchorMax = new Vector2(1f, 0f);
+        rect.pivot = new Vector2(0.5f, 0f);
+        rect.anchoredPosition = new Vector2(0f, 1f);
+        rect.sizeDelta = new Vector2(-4f, 19f);
+        rect.localScale = Vector3.one;
+    }
+
+    private void ShowIdleHud()
+    {
+        if (dialogueRoot == null || portrait == null || bodyText == null || nameText == null) return;
+        if (!ShowsExplorationHud)
+        {
+            dialogueRoot.SetActive(false);
+            return;
+        }
+        dialogueRoot.SetActive(true);
+        if (dialogueBox != null) dialogueBox.gameObject.SetActive(true);
+        bodyText.gameObject.SetActive(true);
+        bodyText.enabled = true;
+        hudFadeProgress = 1f;
+        SetHudContentAlpha(1f);
+
+        portrait.rectTransform.localScale = portraitBaseScale;
+        portrait.sprite = idlePortrait;
+        portrait.enabled = true;
+        portrait.color = Color.white;
+        portrait.preserveAspect = true;
+        portrait.gameObject.SetActive(idlePortrait != null);
+        portrait.SetAllDirty();
+
+        nameText.gameObject.SetActive(false);
+        if (nameTag != null) nameTag.SetActive(false);
+
+        if (idleLocation != null)
+        {
+            idleLocation.gameObject.SetActive(true);
+            UpdateIdleLocation();
+        }
+
+        bodyText.text = IdleHint;
+        bodyText.fontSize = Mathf.Min(baseFontSize, 9f);
+        bodyText.color = new Color32(138, 149, 166, 255);
+        bodyText.pageToDisplay = 1;
+        bodyText.maxVisibleCharacters = int.MaxValue;
+        bodyText.ForceMeshUpdate();
+        if (nextIndicator != null) nextIndicator.SetActive(false);
+    }
+
+    private void UpdateIdleLocation()
+    {
+        if (idleLocation == null || !idleLocation.gameObject.activeSelf) return;
+        var map = MapTransitionManager.I;
+        var area = map != null ? map.CurrentArea : null;
+        string location;
+        switch (area != null ? area.name : "")
+        {
+            case "EmptyHouseInterior": location = "광장 옆 빈집"; break;
+            case "GukbapInterior": location = "국밥집"; break;
+            case "ShrineInterior": location = "사당"; break;
+            case "StorageInterior": location = "창고"; break;
+            case "ChiefHall": location = "이장님 집 대청"; break;
+            case "ChiefStudy": location = "이장님 집 서재"; break;
+            case "ChiefBackRoom": location = "이장님 집 뒷방"; break;
+            case "ChiefPhoneRoom": location = "휴대폰 보관실"; break;
+            case "Harbor": location = "항구"; break;
+            default: location = "마을"; break;
+        }
+        if (idleLocation.text != location) idleLocation.text = location;
     }
 
     private Sprite GetPortrait(string id)
@@ -302,8 +533,10 @@ public class DialogueSystem : MonoBehaviour
     private void ApplyTextEffects(DialogueLine line)
     {
         // 기본 출력 설정 초기화
-        currentSpeed = typingSpeed;
-        instantTyping = true;
+        currentSpeed = useOpeningTyping && line.fx != null && line.fx.Contains("slow")
+            ? typingSpeed * 0.5f : typingSpeed;
+        instantTyping = !useOpeningTyping || (line.fx != null && line.fx.Contains("big"));
+        playTypingSound = useOpeningTyping && !instantTyping && line.type != "narration";
         bodyText.fontSize = baseFontSize;
 
         bodyText.color = line.type == "system" ? new Color32(201, 160, 106, 255) : new Color32(242, 236, 223, 255);
@@ -314,11 +547,13 @@ public class DialogueSystem : MonoBehaviour
     private void EndDialogue(bool notify)
     {
         IsPlaying = false;
+        useOpeningTyping = false;
+        playTypingSound = false;
 
-        if(dialogueRoot != null)
-        {
-            dialogueRoot.SetActive(false);
-        }
+        // 대화 종료 후 프레임을 끄지 않고 기본 HUD로 복귀.
+        // 컴포넌트가 비활성화/파괴되는 경우에만 기존처럼 숨긴다.
+        if (notify && isActiveAndEnabled) ShowIdleHud();
+        else if (dialogueRoot != null) dialogueRoot.SetActive(false);
 
         if(GameState.I != null)
         {

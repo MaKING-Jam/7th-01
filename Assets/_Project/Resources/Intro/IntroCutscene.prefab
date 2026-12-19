@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &100100
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 224100}
+  - component: {fileID: 114100}
+  - component: {fileID: 114101}
+  m_Layer: 5
+  m_Name: IntroCutscene
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &224100
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100100}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 480, y: 270}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &114100
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a688daa667b472dbabbff1769232b1f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  room: {fileID: 21300000, guid: a00bae08f4d542c7bd0ecf5ecc57ea4b, type: 3}
+  boat: {fileID: 21300000, guid: a3c1fe0453e84fcbb79ccd97e6a20984, type: 3}
+  dialogueBox: {fileID: 21300000, guid: 019b4e1d5e08bf64ab08d5559791f1dd, type: 3}
+  font: {fileID: 11400000, guid: ad560ddf76053e7418cbd4e15082427b, type: 2}
+  fadeSeconds: 1
+  bottleDrop: {fileID: 8300000, guid: 326cf19db3db4ceba64717bae8e6f00e, type: 3}
+  dragging: {fileID: 8300000, guid: f18e5b92695143ebb77ebd347e4d9628, type: 3}
+  doorOpen: {fileID: 8300000, guid: 578e439d709a494cb0cad5367b490e51, type: 3}
+  footstepsClip: {fileID: 8300000, guid: 640eb80047d378a4fab367bcd39ca455, type: 3}
+--- !u!114 &114101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a5030bd9e3418aa7008edc879c5c40, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  roomDestination: {x: 0, y: 1}
+  wakeLocalPosition: {x: -1.4, y: -0.7}
+  jeongSideFrames:
+  - {fileID: 21300000, guid: 4c6330fe6bbf46b4198b2f50fa1c0024, type: 3}
+  - {fileID: 21300000, guid: 2e2018194d2997b4293b1370168fa9ff, type: 3}
+  - {fileID: 21300000, guid: b1e139aa1326ff94e9d99f73f261f51f, type: 3}
+  jeongWalkSpeed: 4
