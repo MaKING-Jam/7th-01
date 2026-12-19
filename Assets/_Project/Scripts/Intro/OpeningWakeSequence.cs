@@ -14,6 +14,8 @@ public sealed class OpeningWakeSequence : MonoBehaviour
     [Header("정 씨 기존 걷기 스프라이트 (왼쪽 방향)")]
     [SerializeField] private Sprite[] jeongSideFrames;
     [SerializeField, Min(0.1f)] private float jeongWalkSpeed = 4f;
+    [SerializeField] private Sprite jeongUp, jeongDown;
+    [SerializeField] private Sprite[] jeongUpClap, jeongDownClap, jeongSideClap;
 
     private IntroCutscene introAudio;
     private GameState state;
@@ -25,7 +27,10 @@ public sealed class OpeningWakeSequence : MonoBehaviour
     private GameObject wakeMarker;
     private SpriteRenderer jeong;
     private RitualManager ritual;
-    private bool ritualWasEnabled;
+    private bool ownsTutorial;
+    private bool guideRitual;
+    private Dir guideDirection;
+    private Coroutine guideClap;
     private bool holdsTransitionDialogue;
     private bool holdsMotionLock;
     private bool previousMotionLock;
@@ -66,12 +71,9 @@ public sealed class OpeningWakeSequence : MonoBehaviour
             return false;
         }
 
-        // 오프닝 대화 중에는 자동 의식이 끼어들지 않도록 Update만 잠시 정지.
-        if (ritual != null)
-        {
-            ritualWasEnabled = ritual.enabled;
-            ritual.enabled = false;
-        }
+        // 안내가 끝날 때까지 자동 의식, 엇박 페널티 및 탐색 시간 정지.
+        ownsTutorial = ritual != null && ritual.isActiveAndEnabled;
+        if (ownsTutorial) ritual.SetOpeningTutorialMode(true);
         return true;
     }
 
@@ -153,9 +155,13 @@ public sealed class OpeningWakeSequence : MonoBehaviour
         // 나머지 기존 opening_wake 대사 (문이 열리고 정 씨가 국밥을 건네는 내용).
         yield return PlaySegment(2, lines.Length - 2);
 
-        // 대화가 끝나면 정 씨는 방을 나가고 플레이어가 기존 문으로 자유롭게 이동.
-        if (segmentCompleted && jeong != null && roomDoor != null)
-            yield return WalkJeong(new Vector3(roomDoor.position.x, roomDoor.position.y, 0f));
+        if (segmentCompleted)
+        {
+            if (ownsTutorial)
+                yield return PlayGuidedTutorial();
+            else if (jeong != null && roomDoor != null)
+                yield return WalkJeong(new Vector3(roomDoor.position.x, roomDoor.position.y, 0f));
+        }
 
         Cleanup();
         Debug.Log("[Wake] 오프닝 대화 종료. 탐색 시작.");
@@ -168,6 +174,25 @@ public sealed class OpeningWakeSequence : MonoBehaviour
 
         var part = new DialogueLine[count];
         Array.Copy(lines, offset, part, 0, count);
+        yield return PlayDialogueLines(part);
+    }
+
+    private IEnumerator PlayScript(string key)
+    {
+        segmentCompleted = false;
+        var part = DialogueData.getLines(key);
+        if (part == null || part.Length == 0)
+        {
+            Debug.LogWarning("[Wake] 대사 누락: " + key);
+            yield break;
+        }
+        yield return PlayDialogueLines(part);
+    }
+
+    private IEnumerator PlayDialogueLines(DialogueLine[] part)
+    {
+        segmentCompleted = false;
+        if (dialogueSystem == null || state == null) yield break;
         // 기존 DialogueSystem은 InputLocked가 false여야 Z를 읽는다.
         ReleaseMotionLock();
 
@@ -188,7 +213,7 @@ public sealed class OpeningWakeSequence : MonoBehaviour
 
         if (!accepted)
         {
-            Debug.LogWarning("[Wake] opening_wake 대화 재생 실패.");
+            Debug.LogWarning("[Wake] 오프닝 안내 대화 재생 실패.");
             yield break;
         }
 
@@ -198,13 +223,19 @@ public sealed class OpeningWakeSequence : MonoBehaviour
 
     private bool CreateJeong()
     {
-        if (room == null || roomDoor == null || player == null ||
+        if (room == null || roomDoor == null) return false;
+        return CreateJeongAt(room.transform, new Vector3(roomDoor.position.x, roomDoor.position.y, 0f));
+    }
+
+    private bool CreateJeongAt(Transform parent, Vector3 position)
+    {
+        if (parent == null || player == null ||
             jeongSideFrames == null || jeongSideFrames.Length == 0 || jeongSideFrames[0] == null)
             return false;
 
         var actor = new GameObject("[OpeningJeong]");
-        actor.transform.position = new Vector3(roomDoor.position.x, roomDoor.position.y, 0f);
-        actor.transform.SetParent(room.transform, true); // 방 스케일과 무관한 원본 캐릭터 크기.
+        actor.transform.position = position;
+        actor.transform.SetParent(parent, true); // 맵 스케일과 무관한 원본 캐릭터 크기.
         jeong = actor.AddComponent<SpriteRenderer>();
         jeong.sprite = jeongSideFrames[0];
         var playerRenderer = player.GetComponent<SpriteRenderer>();
@@ -245,6 +276,140 @@ public sealed class OpeningWakeSequence : MonoBehaviour
             jeong.sprite = jeongSideFrames[0];
     }
 
+    private IEnumerator PlayGuidedTutorial()
+    {
+        yield return PlayScript("tutorial_exit");
+        if (!segmentCompleted) yield break;
+
+        if (jeong != null && roomDoor != null)
+            yield return WalkJeong(new Vector3(roomDoor.position.x, roomDoor.position.y, 0f));
+        DestroyTemporaryJeong();
+
+        // 원래 출입문으로 직접 나와 정 씨와 합류한다.
+        dialogueSystem.SetTutorialHint("정 씨를 따라 밖으로 나가세요.\n방향키 이동 · 문으로 이동");
+        ReleaseMotionLock();
+        while (map != null && state != null && (map.IsIndoors || state.InputLocked))
+            yield return null;
+        if (map == null || state == null || map.CurrentArea == null || player == null) yield break;
+        AcquireMotionLock();
+        dialogueSystem.SetTutorialHint(null);
+        AudioManager.I?.PlayBgm(Bgm.Village);
+
+        // 실제 마을 NPC는 손대지 않고 오프닝 전용 정 씨만 잠시 등장시킨다.
+        Vector3 guidePosition = player.transform.position + new Vector3(-1.3f, 0.1f, 0f);
+        guidePosition.z = 0f;
+        if (CreateJeongAt(map.CurrentArea.transform, guidePosition))
+            jeong.flipX = true;
+
+        yield return PlayScript("tutorial_before");
+        if (!segmentCompleted) yield break;
+        yield return PlayScript("tutorial_ritual_hint");
+        if (!segmentCompleted) yield break;
+
+        RitualManager.Clapped += OnGuideClapped;
+        bool success = false;
+        while (!success && state != null && ritual != null && map != null && !map.IsIndoors)
+        {
+            bool finished = false;
+            ReleaseMotionLock();
+            if (!ritual.TryTriggerOpeningTutorial(ok =>
+                {
+                    if (this == null) return;
+                    success = ok;
+                    finished = true;
+                    AcquireMotionLock();
+                }, out Dir direction))
+            {
+                Debug.LogWarning("[Wake] 박수 연습 시작 실패. 탐색으로 진행합니다.");
+                yield break;
+            }
+
+            guideDirection = direction;
+            guideRitual = true;
+            FaceGuide(direction);
+            dialogueSystem.SetTutorialHint("박수 연습: " + DirectionLabel(direction) +
+                " 방향키를 짧게 누르세요.\nSpace 한 번 눌러 박수 · 실패해도 괜찮아요");
+            while (!finished && ritual != null && ritual.IsActive)
+                yield return null;
+
+            guideRitual = false;
+            if (!finished) yield break;
+            dialogueSystem.SetTutorialHint(null);
+            if (!success)
+            {
+                yield return PlayScript("tutorial_retry");
+                if (!segmentCompleted) yield break;
+            }
+        }
+        if (!success) yield break;
+
+        yield return PlayScript("tutorial_after");
+        if (!segmentCompleted) yield break;
+
+        // 안내를 마치면 정 씨는 국밥집 문 쪽으로 돌아간다.
+        if (jeong != null && map.CurrentArea != null)
+        {
+            foreach (var door in map.CurrentArea.GetComponentsInChildren<MapTransitionPoint>(true))
+            {
+                if (door.name != "To_GukbapIn") continue;
+                Vector3 target = door.transform.position;
+                target.z = 0f;
+                if (Vector3.Distance(jeong.transform.position, target) <= 12f)
+                    yield return WalkJeong(target);
+                break;
+            }
+        }
+        DestroyTemporaryJeong();
+        yield return PlayScript("explore_start");
+    }
+
+    private static string DirectionLabel(Dir direction)
+    {
+        switch (direction)
+        {
+            case Dir.Up: return "위";
+            case Dir.Down: return "아래";
+            case Dir.Left: return "왼쪽";
+            default: return "오른쪽";
+        }
+    }
+
+    private void FaceGuide(Dir direction)
+    {
+        if (jeong == null) return;
+        Sprite frame = direction == Dir.Up ? jeongUp : direction == Dir.Down ? jeongDown : jeongSideFrames[0];
+        if (frame != null) jeong.sprite = frame;
+        jeong.flipX = direction == Dir.Right;
+    }
+
+    private void OnGuideClapped(int index)
+    {
+        if (!guideRitual || index != 2 || jeong == null) return;
+        if (guideClap != null) StopCoroutine(guideClap);
+        guideClap = StartCoroutine(GuideClapMotion());
+    }
+
+    private IEnumerator GuideClapMotion()
+    {
+        var frames = guideDirection == Dir.Up ? jeongUpClap :
+            guideDirection == Dir.Down ? jeongDownClap : jeongSideClap;
+        if (frames != null)
+            foreach (var frame in frames)
+            {
+                if (jeong == null) yield break;
+                if (frame != null) jeong.sprite = frame;
+                yield return new WaitForSecondsRealtime(0.12f);
+            }
+        FaceGuide(guideDirection);
+        guideClap = null;
+    }
+
+    private void DestroyTemporaryJeong()
+    {
+        if (jeong != null) Destroy(jeong.gameObject);
+        jeong = null;
+    }
+
     private void AcquireMotionLock()
     {
         if (holdsMotionLock || state == null) return;
@@ -267,12 +432,18 @@ public sealed class OpeningWakeSequence : MonoBehaviour
         ReleaseMotionLock();
         if (wakeMarker != null) Destroy(wakeMarker);
         wakeMarker = null;
-        if (jeong != null) Destroy(jeong.gameObject);
-        jeong = null;
+        RitualManager.Clapped -= OnGuideClapped;
+        if (guideClap != null) StopCoroutine(guideClap);
+        guideClap = null;
+        guideRitual = false;
+        DestroyTemporaryJeong();
 
-        if (ritual != null && ritualWasEnabled)
-            ritual.enabled = true;
-        ritualWasEnabled = false;
+        if (ownsTutorial)
+        {
+            if (dialogueSystem != null) dialogueSystem.SetTutorialHint(null);
+            if (ritual != null) ritual.SetOpeningTutorialMode(false);
+        }
+        ownsTutorial = false;
     }
 
     private void OnDestroy() => Cleanup();

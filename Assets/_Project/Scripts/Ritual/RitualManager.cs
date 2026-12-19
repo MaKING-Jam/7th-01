@@ -47,6 +47,31 @@ public class RitualManager : MonoBehaviour
     /// <summary>지금 의식 진행 중인지.</summary>
     public bool IsActive { get; private set; }
 
+    // 오프닝 안내 중에는 자동 의식/엇박 페널티를 쉬고, 정 씨의 연습만 진행한다.
+    public bool OpeningTutorialActive { get; private set; }
+    private const float OpeningPracticeSeconds = 6f;
+
+    public void SetOpeningTutorialMode(bool active)
+    {
+        OpeningTutorialActive = active;
+        if (!active) ResetTimer();
+    }
+
+    /// <summary>기존 의식 이벤트와 판정을 사용하는 재시도 가능한 무벌점 연습.</summary>
+    public bool TryTriggerOpeningTutorial(System.Action<bool> onEnded, out Dir direction)
+    {
+        direction = Dir.Up;
+        if (!OpeningTutorialActive || IsActive || player == null || markers == null || markers.Length == 0 ||
+            GameState.I == null || GameState.I.InputLocked || GameState.I.InDialogue ||
+            (MapTransitionManager.I != null && MapTransitionManager.I.IsIndoors)) return false;
+        var target = PickMarker(Landmark.ChiefHouse);
+        if (target == null) return false;
+        direction = SnapToDir(target.transform.position - player.transform.position);
+        endedCallback = onEnded;
+        StartCoroutine(RitualRoutine(target, true));
+        return true;
+    }
+
     private PlayerController player;
     private LandmarkMarker[] markers;
     private float timer;
@@ -76,7 +101,7 @@ public class RitualManager : MonoBehaviour
 
     private void Update()
     {
-        if (IsActive || GameState.I == null)
+        if (IsActive || OpeningTutorialActive || GameState.I == null)
         {
             return;
         }
@@ -139,7 +164,7 @@ public class RitualManager : MonoBehaviour
     /// </summary>
     public void TriggerRitual(Landmark? forced = null, System.Action<bool> onEnded = null)
     {
-        if(MapTransitionManager.I != null && MapTransitionManager.I.IsIndoors)
+        if (OpeningTutorialActive || (MapTransitionManager.I != null && MapTransitionManager.I.IsIndoors))
         {
             return;
         }
@@ -162,12 +187,12 @@ public class RitualManager : MonoBehaviour
 
     private System.Action<bool> endedCallback;
 
-    private IEnumerator RitualRoutine(LandmarkMarker target)
+    private IEnumerator RitualRoutine(LandmarkMarker target, bool guidedTutorial = false)
     {
         IsActive = true;
 
         // 첫 의식(1일차, 자동 의식)만 튜토리얼
-        bool tutorial = autoSchedule && !tutorialDone && GameState.I.Day <= 1;
+        bool tutorial = guidedTutorial || (autoSchedule && !tutorialDone && GameState.I.Day <= 1);
         tutorialDone = true;
 
         Dir correct = SnapToDir(target.transform.position - player.transform.position);
@@ -179,7 +204,9 @@ public class RitualManager : MonoBehaviour
         bool success = false;
         bool moved = false;
         int nextClap = 0;
-        float duration = clapInterval * 3f;
+        float practiceWindow = guidedTutorial ? Mathf.Max(responseTime, OpeningPracticeSeconds) : responseTime;
+        float normalDuration = clapInterval * 3f;
+        float duration = guidedTutorial ? Mathf.Max(normalDuration, practiceWindow + 0.1f) : normalDuration;
         float t = 0f;
 
         while (t < duration)
@@ -192,7 +219,7 @@ public class RitualManager : MonoBehaviour
             }
 
             // 응답 시간 초과 → 실패 (Space보다 먼저 확인해야 늦은 박수가 성공으로 안 잡힘)
-            if (!judged && t > responseTime)
+            if (!judged && t > practiceWindow)
             {
                 judged = true;
                 success = false;
@@ -210,6 +237,9 @@ public class RitualManager : MonoBehaviour
 
             // 길게 눌러 실제로 움직였는지 (짧게 누르면 회전만 → A가 처리)
             if (player.IsMoving) moved = true;
+
+            // 입력을 받으면 세 번의 박수 연출까지만 기다리고, 미입력은 6초까지 기다린다.
+            if (guidedTutorial && judged && t >= normalDuration) break;
 
             yield return null;
             t += Time.deltaTime;

@@ -50,6 +50,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   room: {fileID: 21300000, guid: a00bae08f4d542c7bd0ecf5ecc57ea4b, type: 3}
+  harbor: {fileID: 21300000, guid: 14e0895fa2ae41df823915d06c3db5a3, type: 3}
   boat: {fileID: 21300000, guid: a3c1fe0453e84fcbb79ccd97e6a20984, type: 3}
   dialogueBox: {fileID: 21300000, guid: 019b4e1d5e08bf64ab08d5559791f1dd, type: 3}
   font: {fileID: 11400000, guid: ad560ddf76053e7418cbd4e15082427b, type: 2}
@@ -77,3 +78,14 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 2e2018194d2997b4293b1370168fa9ff, type: 3}
   - {fileID: 21300000, guid: b1e139aa1326ff94e9d99f73f261f51f, type: 3}
   jeongWalkSpeed: 4
+  jeongUp: {fileID: 21300000, guid: 9d1ea3b694c462643a3852d56cb64959, type: 3}
+  jeongDown: {fileID: 21300000, guid: 8fa8c6d0c687ac7478df43255669ad97, type: 3}
+  jeongUpClap:
+  - {fileID: 21300000, guid: 9806cce4c3e37084889265ee1e731b5a, type: 3}
+  - {fileID: 21300000, guid: 6bbc9631d12d82d41ac94d576333ebb9, type: 3}
+  jeongDownClap:
+  - {fileID: 21300000, guid: a9f333c40c73ba349bb624e484a21a77, type: 3}
+  - {fileID: 21300000, guid: bae633c0211393549bf088c1344733f0, type: 3}
+  jeongSideClap:
+  - {fileID: 21300000, guid: 44b50449b7c39b24fa1fd8de9598ffee, type: 3}
+  - {fileID: 21300000, guid: 560aa56c712b4c145b2dc43f07a4f787, type: 3}

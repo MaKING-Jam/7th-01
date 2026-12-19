@@ -77,7 +77,9 @@ public class DayManager : MonoBehaviour
 
         // 대화 중·컷신·게임오버 화면에서는 시간 정지 (기획: 대화 중 정지)
         // 의식 중에는 계속 흐름 (사용자 결정) → RitualManager.IsActive는 안 봄
-        if (!gs.InDialogue && !gs.InputLocked)
+        // 오프닝의 정 씨 안내/연습 동안만 탐색 시간을 소비하지 않는다.
+        bool openingTutorial = RitualManager.I != null && RitualManager.I.OpeningTutorialActive;
+        if (!gs.InDialogue && !gs.InputLocked && !openingTutorial)
             gs.ConsumeTime(Time.deltaTime);
 
         UpdateChiefAway(gs);
