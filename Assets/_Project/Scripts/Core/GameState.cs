@@ -130,7 +130,8 @@ public class GameState : MonoBehaviour
         collectedPressHistory.Clear();
         pressClues.Clear(); 
         awakened.Clear();
-        InDialogue = false; 
+        InDialogue = false;
+        talkedNpcs.Clear();
         InputLocked = false;
         Day = 0; 
         TimeLeft = 0f; 
@@ -145,4 +146,16 @@ public class GameState : MonoBehaviour
 
     /// <summary>v4: 의식 실패 시 RitualManager가 호출. 튜토리얼 의식은 호출하지 않음.</summary>
     public void MarkRitualMissed() => RitualMissedToday = true;
+
+    private readonly HashSet<string> talkedNpcs = new HashSet<string>();
+
+    public bool HasTalkedTo(string id)
+    {
+        return talkedNpcs.Contains(id);
+    }
+
+    public void MarkTalkedTo(string id)
+    {
+        talkedNpcs.Add(id);
+    }
 }

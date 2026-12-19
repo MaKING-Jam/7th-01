@@ -59,6 +59,8 @@ public class DialogueSystem : MonoBehaviour
     private const float HudFadeSeconds = 0.15f;
     private float hudFadeProgress = 1f;
     private Vector3 portraitBaseScale;
+    // 기본 목표/키 HUD는 마을 탐색 전용. Ending의 대사 프리팹은 대화할 때만 켠다.
+    private bool ShowsExplorationHud => gameObject.scene.name == "Village";
     private const string IdleHint = "목표: 마을을 둘러보고 단서를 찾기\n방향키 이동    Z 대화·조사\nSpace 박수    E 단서 선택";
 
     private void Awake()
@@ -107,7 +109,7 @@ public class DialogueSystem : MonoBehaviour
             nameTagFade = GetFadeGroup(nameTag);
         }
 
-        CreateIdleLocation();
+        if (ShowsExplorationHud) CreateIdleLocation();
         ShowIdleHud();
     }
 
@@ -227,6 +229,7 @@ public class DialogueSystem : MonoBehaviour
 
         if (!IsPlaying)
         {
+            if (!ShowsExplorationHud) return;
             // 다른 초기화/컷신에서 기본 UI를 껐더라도 탐색 상태에 들어오면 복원.
             // 대화 상태에는 절대 기본 화면을 덮어쓰지 않는다.
             if (dialogueRoot != null && bodyText != null &&
@@ -391,7 +394,7 @@ public class DialogueSystem : MonoBehaviour
             GameState.I != null && GameState.I.Awakened.Contains(id);
 
         // 지문처럼 화자 초상화가 없는 줄도 빈칸이 아니라 문양으로 유지.
-        Sprite display = sprite != null ? sprite : idlePortrait;
+        Sprite display = sprite != null ? sprite : (ShowsExplorationHud ? idlePortrait : null);
         portrait.sprite = display;
         portrait.enabled = true;
         portrait.color = Color.white;
@@ -453,6 +456,11 @@ public class DialogueSystem : MonoBehaviour
     private void ShowIdleHud()
     {
         if (dialogueRoot == null || portrait == null || bodyText == null || nameText == null) return;
+        if (!ShowsExplorationHud)
+        {
+            dialogueRoot.SetActive(false);
+            return;
+        }
         dialogueRoot.SetActive(true);
         if (dialogueBox != null) dialogueBox.gameObject.SetActive(true);
         bodyText.gameObject.SetActive(true);
