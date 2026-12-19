@@ -29,6 +29,10 @@ PrefabInstance:
       value: villager2
       objectReference: {fileID: 0}
     - target: {fileID: 4049726516524336323, guid: c6936692fa393e34086fe42cb818e68c, type: 3}
+      propertyPath: wanderRadius
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 4049726516524336323, guid: c6936692fa393e34086fe42cb818e68c, type: 3}
       propertyPath: upClap.Array.data[0]
       value: 
       objectReference: {fileID: 21300000, guid: 6c5b65776ed51b54ab16090243b6fe93, type: 3}

@@ -30,7 +30,7 @@ PrefabInstance:
       objectReference: {fileID: 21300000, guid: 9f84f7078e4b0434e9180ae5bb83b2b6, type: 3}
     - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: idleFacing
-      value: 2
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3581425941623678061, guid: d0544bc0695d79b4bbd1b0f8b7e0033f, type: 3}
       propertyPath: villagerId
