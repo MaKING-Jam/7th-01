@@ -87,6 +87,10 @@ public class RitualManager : MonoBehaviour
         // 의식이 아닐 때 박수
         if (penalizeOffbeat && !locked && Input.GetKeyDown(KeyCode.Space))
         {
+            if(player != null)
+            {
+                player.GetComponent<PlayerAnimation>()?.PlayClap();
+            }
             GameState.I.AddSuspicion(offbeatDelta);
             Debug.Log($"[Ritual] 의식 밖 박수 +{offbeatDelta}");
         }
@@ -151,6 +155,8 @@ public class RitualManager : MonoBehaviour
             // 첫 Space 한 번만 판정. 그 뒤 Space는 무시
             if (!judged && Input.GetKeyDown(KeyCode.Space))
             {
+                player.GetComponent<PlayerAnimation>()?.PlayClap();
+
                 judged = true;
                 success = player.Facing == correct;
             }
