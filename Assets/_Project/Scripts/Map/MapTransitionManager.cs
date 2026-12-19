@@ -23,8 +23,12 @@ public class MapTransitionManager : MonoBehaviour
     {
         I = this;
 
-        fadePanel.alpha = 0f;
-        fadePanel.blocksRaycasts = false;
+        if (fadePanel != null)
+        {
+            fadePanel.alpha = 0f;
+            fadePanel.blocksRaycasts = false;
+        }
+        else Debug.LogError("[Map] FadePanel 연결 누락.");
 
         if (currentArea != null)
         {
@@ -32,22 +36,21 @@ public class MapTransitionManager : MonoBehaviour
         }
     }
 
-    public void MoveTo(PlayerController player, GameObject destinationArea, Vector2 destinationPosition, Transform spawnPoint, bool meetingTransition = false, System.Action onBlack = null)
+    // 기존 출입문/오프닝의 4인자 호출과 회의의 6인자 호출을 모두 지원.
+    public void MoveTo(PlayerController player, GameObject destinationArea, Vector2 destinationPosition,
+        Transform spawnPoint, bool meetingTransition = false, System.Action onBlack = null)
+    {
+        TryMoveTo(player, destinationArea, destinationPosition, spawnPoint, meetingTransition, onBlack);
+    }
+
+    // 이장님 퇴장 및 회의 전환이 실제로 시작됐는지 확인.
+    public bool TryMoveTo(PlayerController player, GameObject destinationArea, Vector2 destinationPosition,
+        Transform spawnPoint, bool meetingTransition = false, System.Action onBlack = null)
     {
         if (!meetingTransition && DayMeetingController.I != null && DayMeetingController.I.IsRunning)
-        {
-            return;
-        }
+            return false;
 
-        if (isTransitioning || player == null || destinationArea == null)
-        {
-            return;
-        }
-
-    // 이벤트에서 출입문 전환이 실제로 시작됐는지 확인할 수 있게 한다.
-    public bool TryMoveTo(PlayerController player, GameObject destinationArea, Vector2 destinationPosition, Transform spawnPoint)
-    {
-        if (isTransitioning || player == null || destinationArea == null || !isActiveAndEnabled)
+        if (isTransitioning || player == null || destinationArea == null || !isActiveAndEnabled || fadePanel == null)
             return false;
 
         if (GameState.I == null || GameState.I.InputLocked || GameState.I.InDialogue)
@@ -62,7 +65,11 @@ public class MapTransitionManager : MonoBehaviour
             return false;
         }
 
+        if (player.GetComponent<Rigidbody2D>() == null)
+            return false;
+
         StartCoroutine(TransitionRoutine(player, destinationArea, destinationPosition, spawnPoint, onBlack));
+        return true;
     }
 
     private IEnumerator TransitionRoutine(PlayerController player, GameObject destinationArea, Vector2 destinationPosition, Transform spawnPoint, System.Action onBlack)
@@ -73,7 +80,9 @@ public class MapTransitionManager : MonoBehaviour
 
         yield return StartCoroutine(Fade(0f, 1f));
 
-        onBlack?.Invoke();
+        // 콜백 쪽의 연출 오류 때문에 입력/암전 잠금이 영구히 남지 않게 처리.
+        try { onBlack?.Invoke(); }
+        catch (System.Exception e) { Debug.LogException(e); }
 
         bool sameArea = currentArea == destinationArea;
 

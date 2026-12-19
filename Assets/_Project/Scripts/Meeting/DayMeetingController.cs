@@ -3,12 +3,14 @@ using System.Collections;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.SceneManagement;
 
 public class DayMeetingController : MonoBehaviour
 {
     public static DayMeetingController I { get; private set; }
 
     public bool IsRunning { get; private set; }
+    public Transform MeetingChief => meetingChief;
 
     [Header("회의 장소")]
     [SerializeField] private GameObject chiefHall;
@@ -34,13 +36,93 @@ public class DayMeetingController : MonoBehaviour
     [SerializeField] private float exitSpeed = 3f;
 
     [Header("소지품 검사 연동")]
-    [SerializeField] private bool useBagCheck;
+    [SerializeField] private bool useBagCheck = true;
     [SerializeField] private UnityEvent startBagCheck;
 
     private PlayerController player;
 
     private bool bagCheckFinished;
     private bool moveSucceeded;
+    private bool referencesReady;
+    private bool autoInstalled;
+
+    // 팀원이 배치한 MeetingActors 등의 기존 오브젝트를 사용한다.
+    // 컴포넌트만 누락된 현재 Village에서도 별도 씬 수정 없이 회의를 시작할 수 있다.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void RegisterSceneLoader()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void CheckInitialScene()
+    {
+        EnsureController(SceneManager.GetActiveScene());
+    }
+
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => EnsureController(scene);
+
+    private static void EnsureController(Scene scene)
+    {
+        if (!scene.IsValid() || scene.name != "Village" || scene != SceneManager.GetActiveScene()) return;
+        if (I != null) return;
+        GameObject hall = null;
+        foreach (var root in scene.GetRootGameObjects())
+        {
+            if (root.GetComponentInChildren<DayMeetingController>(true) != null) return;
+            if (root.name == "ChiefHall") hall = root;
+        }
+        // 회의용 배치가 아직 없는 구버전 씬은 건드리지 않는다.
+        if (hall == null || hall.transform.Find("MeetingActors") == null ||
+            hall.transform.Find("MeetingPlayerSpawn") == null) return;
+        var controller = new GameObject("[DayMeetingController]").AddComponent<DayMeetingController>();
+        controller.autoInstalled = true;
+    }
+
+    private static GameObject FindChild(Transform parent, string childName)
+    {
+        if (parent == null) return null;
+        foreach (var t in parent.GetComponentsInChildren<Transform>(true))
+            if (t.name == childName) return t.gameObject;
+        return null;
+    }
+
+    private bool ResolveReferences()
+    {
+        if (player == null) player = FindObjectOfType<PlayerController>();
+        foreach (var root in gameObject.scene.GetRootGameObjects())
+        {
+            if (chiefHall == null && root.name == "ChiefHall") chiefHall = root;
+            if (outsideArea == null && root.name == "Outside") outsideArea = root;
+        }
+
+        if (chiefHall != null)
+        {
+            if (meetingActors == null) meetingActors = FindChild(chiefHall.transform, "MeetingActors");
+            if (meetingPlayerSpawn == null) meetingPlayerSpawn = chiefHall.transform.Find("MeetingPlayerSpawn");
+            if (meetingExit == null) meetingExit = chiefHall.transform.Find("MeetingExit");
+        }
+        if (meetingActors != null)
+        {
+            if (meetingChief == null) meetingChief = meetingActors.transform.Find("Chief");
+            if (meetingVillager1 == null) meetingVillager1 = FindChild(meetingActors.transform, "Villager1");
+            if (meetingVillager2 == null) meetingVillager2 = FindChild(meetingActors.transform, "Villager2");
+        }
+        if (outsideArea != null)
+        {
+            if (mainSpawn == null) mainSpawn = outsideArea.transform.Find("SpawnPoints/Main");
+            // 수동 연결이 있으면 그대로. 누락된 경우 원래 회의의 일반 주민 2명만 연결.
+            if (outsideVillager1 == null) outsideVillager1 = FindChild(outsideArea.transform, "Villager_villager1");
+            if (outsideVillager2 == null) outsideVillager2 = FindChild(outsideArea.transform, "Villager_villager2");
+        }
+        bool valid = player != null && chiefHall != null && outsideArea != null &&
+            meetingPlayerSpawn != null && meetingExit != null && mainSpawn != null &&
+            meetingActors != null && meetingChief != null && meetingVillager1 != null && meetingVillager2 != null;
+        if (!valid)
+            Debug.LogError("[Meeting] 기존 대청, 회의 배우/스폰/출구 또는 마을 스폰 연결 누락.", this);
+        return valid;
+    }
 
     private void Awake()
     {
@@ -51,9 +133,9 @@ public class DayMeetingController : MonoBehaviour
 
     private void Start()
     {
-        meetingActors.SetActive(false);
-
-        RefreshResidents(GameState.I.Day);
+        referencesReady = ResolveReferences();
+        if (meetingActors != null) meetingActors.SetActive(false);
+        if (referencesReady && GameState.I != null) RefreshResidents(GameState.I.Day);
     }
 
     private void OnEnable()
@@ -84,7 +166,8 @@ public class DayMeetingController : MonoBehaviour
             return;
         }
 
-        if (player == null ||
+        if (!referencesReady) referencesReady = ResolveReferences();
+        if (!referencesReady || GameState.I == null ||
             MapTransitionManager.I == null ||
             DialogueSystem.I == null ||
             DayManager.I == null ||
@@ -177,26 +260,34 @@ public class DayMeetingController : MonoBehaviour
 
             yield return Say(reviewKey);
 
-            // 4. 소지품 검사
-            if (useBagCheck)
+            // 4. 소지품 검사: 자동 연결된 회의도 반드시 검사 단계로 들어간다.
+            // 기존 UnityEvent 대신 원본 검사 컨트롤러의 완료 콜백으로 연동한다.
+            if (useBagCheck || autoInstalled)
             {
-                if (startBagCheck != null &&
-                    startBagCheck.GetPersistentEventCount() > 0)
+                var bag = MeetingBagCheckReference.EnsureAvailable();
+                bagCheckFinished = false;
+                if (bag != null)
                 {
-                    bagCheckFinished = false;
-
-                    startBagCheck.Invoke();
-
-                    while (!bagCheckFinished)
+                    while (bag != null && bag.isActiveAndEnabled && bag.IsRunning) yield return null;
+                    if (bag != null && bag.isActiveAndEnabled)
                     {
-                        yield return null;
+                        bag.Run(CompleteBagCheck);
+                        // 미니게임/결과 대사가 모두 종료된 후에만 취업 성공 발표로 진행.
+                        while (bag != null && bag.isActiveAndEnabled && bag.IsRunning) yield return null;
+                        if (!bagCheckFinished)
+                            Debug.LogWarning("[Meeting] 소지품 검사 종료 콜백이 누락되었습니다.");
                     }
+                }
+                else if (startBagCheck != null && startBagCheck.GetPersistentEventCount() > 0)
+                {
+                    // 과거 수동 연결은 참조를 불러오지 못했을 때만 호환 경로로 사용.
+                    startBagCheck.Invoke();
+                    var manual = BagCheckController.I;
+                    while (!bagCheckFinished && manual != null && manual.IsRunning) yield return null;
                 }
                 else
                 {
-                    Debug.LogWarning(
-                        "소지품 검사가 연결되지 않았습니다."
-                    );
+                    Debug.LogError("[Meeting] 소지품 검사 시작 실패. 회의가 멈추지 않도록 다음 단계로 진행합니다.");
                 }
             }
 
@@ -357,16 +448,14 @@ public class DayMeetingController : MonoBehaviour
 
         moveSucceeded = false;
 
-        map.MoveTo(
+        if (map == null || !map.TryMoveTo(
             player,
             area,
             position,
             spawn,
             true,
             onBlack
-        );
-
-        if (!map.IsTransitioning)
+        ))
         {
             Debug.LogError("회의 장소 이동 실패");
 
