@@ -59,7 +59,9 @@ public class GameOverController : MonoBehaviour
         showing = false;
         panel.SetActive(false);
 
-        if (player != null)
+        // 3일차 토론 중 오답으로 붙잡혔을 때 대청 밖 체크포인트로 순간이동하지 않는다.
+        bool inDebate = GameState.I.Day == 3 && DayMeetingController.I != null && DayMeetingController.I.IsRunning;
+        if (player != null && !inDebate)
         {
             Vector2 pos = Checkpoint.HasPosition ? Checkpoint.LastPosition : startPosition;
 

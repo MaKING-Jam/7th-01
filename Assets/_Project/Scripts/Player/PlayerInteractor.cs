@@ -28,6 +28,10 @@ public class PlayerInteractor : MonoBehaviour
 
     void Update()
     {
+        // 3일차 회의의 Z는 토론/대사 전용. 근처 조사 대상을 열지 않는다.
+        if (GameState.I != null && GameState.I.Day == 3 &&
+            DayMeetingController.I != null && DayMeetingController.I.IsRunning) return;
+
         if (ClueInventoryUI.I != null && ClueInventoryUI.I.IsSelecting)
         {
             return;

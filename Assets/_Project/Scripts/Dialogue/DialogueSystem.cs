@@ -39,6 +39,8 @@ public class DialogueSystem : MonoBehaviour
     private int currnetIndex;
     private int lastZFrame = -1;
 
+    private bool debatePromptActive;
+    private bool debatePromptTyping;
     private bool ritualActive;
     private bool instantTyping;
     private bool useOpeningTyping;
@@ -73,7 +75,7 @@ public class DialogueSystem : MonoBehaviour
     public void SetTutorialHint(string hint)
     {
         tutorialHint = hint;
-        if (ShowsExplorationHud && !IsPlaying && isActiveAndEnabled) ShowIdleHud();
+        if (ShowsExplorationHud && !IsPlaying && !debatePromptActive && isActiveAndEnabled) ShowIdleHud();
     }
 
     private void Awake()
@@ -274,6 +276,8 @@ public class DialogueSystem : MonoBehaviour
             return true;
         }
 
+        debatePromptActive = false;
+        debatePromptTyping = false;
         currentLines = lines;
         useOpeningTyping = openingTyping;
         currnetIndex = 0;
@@ -304,6 +308,22 @@ public class DialogueSystem : MonoBehaviour
         {
             hudFadeProgress = Mathf.Clamp01(hudFadeProgress + Time.unscaledDeltaTime / HudFadeSeconds);
             SetHudContentAlpha(hudFadeProgress);
+        }
+
+        if (debatePromptActive)
+        {
+            if (debatePromptTyping && visibleChars < pageEnd)
+            {
+                int before = Mathf.FloorToInt(visibleChars);
+                visibleChars = Mathf.Min(pageEnd, visibleChars + typingSpeed * Time.unscaledDeltaTime);
+                bodyText.maxVisibleCharacters = Mathf.FloorToInt(visibleChars);
+                if (Mathf.FloorToInt(visibleChars) > before && Time.unscaledTime >= nextTypingSound)
+                {
+                    AudioManager.I?.Play(Sfx.Text);
+                    nextTypingSound = Time.unscaledTime + 0.1f;
+                }
+            }
+            return;
         }
 
         if (!IsPlaying)
@@ -376,6 +396,62 @@ public class DialogueSystem : MonoBehaviour
             if(visibleChars >= pageEnd)
                 CompletePage();
         }
+    }
+
+    // 토론 선택 화면은 기존 대사창·Galmuri·초상화를 재사용하지만 일반 Z 진행은 하지 않는다.
+    public void ShowDebatePrompt(DialogueLine line, string title, string content, bool typeText, bool playFx, Sprite evidenceIcon = null)
+    {
+        if (IsPlaying || !isActiveAndEnabled || line == null) return;
+        debatePromptActive = true;
+        debatePromptTyping = typeText;
+        dialogueRoot.SetActive(true);
+        if (dialogueBox != null) dialogueBox.gameObject.SetActive(true);
+        if (idleLocation != null) idleLocation.gameObject.SetActive(false);
+        bodyText.gameObject.SetActive(true);
+        bodyText.enabled = true;
+        nameText.text = title;
+        nameText.color = GameTextPalette.White;
+        nameText.gameObject.SetActive(true);
+        if (nameTag != null) nameTag.SetActive(true);
+        ShowPortrait(line);
+        if (evidenceIcon != null)
+        {
+            portrait.sprite = evidenceIcon;
+            portrait.rectTransform.localScale = portraitBaseScale;
+            portrait.preserveAspect = true;
+            portrait.SetAllDirty();
+        }
+        hudFadeProgress = 1f;
+        SetHudContentAlpha(1f);
+        if (nextIndicator != null) nextIndicator.SetActive(false);
+
+        bodyText.rectTransform.sizeDelta = new Vector2(baseBodySize.x, Mathf.Max(baseBodySize.y, 45f));
+        bodyText.overflowMode = TextOverflowModes.Overflow;
+        bodyText.fontSize = Mathf.Min(baseFontSize, 9f);
+        bodyText.color = GameTextPalette.White;
+        bodyText.pageToDisplay = 1;
+        bodyText.maxVisibleCharacters = int.MaxValue;
+        bodyText.text = content;
+        // 긴 단서 설명도 다음 페이지 없이 대사창 안에 맞춤.
+        Rect area = bodyText.rectTransform.rect;
+        while (bodyText.fontSize > 6f &&
+               bodyText.GetPreferredValues(content, area.width, 0f).y > area.height)
+            bodyText.fontSize -= 0.5f;
+        bodyText.ForceMeshUpdate();
+        pageEnd = bodyText.textInfo.characterCount;
+        visibleChars = typeText ? 0f : pageEnd;
+        bodyText.maxVisibleCharacters = Mathf.FloorToInt(visibleChars);
+        nextTypingSound = Time.unscaledTime;
+        if (playFx && line.fx != null)
+            foreach (string fx in line.fx) FxRequested?.Invoke(fx);
+    }
+
+    public void HideDebatePrompt()
+    {
+        if (!debatePromptActive) return;
+        debatePromptActive = false;
+        debatePromptTyping = false;
+        if (!IsPlaying && isActiveAndEnabled) ShowIdleHud();
     }
 
     private void ShowLine()

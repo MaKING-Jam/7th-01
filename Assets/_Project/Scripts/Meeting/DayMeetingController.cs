@@ -161,7 +161,7 @@ public class DayMeetingController : MonoBehaviour
     // 하루 탐색 종료
     private void OnDayEnded(int day)
     {
-        if (IsRunning || day < 1 || day > 2)
+        if (IsRunning || day < 1 || day > 3)
         {
             return;
         }
@@ -201,12 +201,12 @@ public class DayMeetingController : MonoBehaviour
             AudioManager.I?.Play(Sfx.Bell);
 
             DialogueLine[] opening =
-                DialogueData.getLines("day_meeting_open");
+                DialogueData.getLines(day == 3 ? "meeting_call" : "day_meeting_open");
 
             if (opening != null && opening.Length > 0)
             {
                 yield return SayLines(
-                    new DialogueLine[] { opening[0] }
+                    day == 3 ? opening : new DialogueLine[] { opening[0] }
                 );
             }
 
@@ -232,7 +232,11 @@ public class DayMeetingController : MonoBehaviour
             AudioManager.I?.PlayBgm(Bgm.Meeting);
 
             // 회의 시작 나머지 대사
-            if (opening != null)
+            if (day == 3)
+            {
+                yield return Say("hall_intro");
+            }
+            else if (opening != null)
             {
                 DialogueLine[] remaining =
                     opening.Skip(1).ToArray();
@@ -258,11 +262,11 @@ public class DayMeetingController : MonoBehaviour
                 ? "day_review_bad"
                 : "day_review_good";
 
-            yield return Say(reviewKey);
+            if (day < 3) yield return Say(reviewKey);
 
             // 4. 소지품 검사: 자동 연결된 회의도 반드시 검사 단계로 들어간다.
             // 기존 UnityEvent 대신 원본 검사 컨트롤러의 완료 콜백으로 연동한다.
-            if (useBagCheck || autoInstalled)
+            if (day == 3 || useBagCheck || autoInstalled)
             {
                 var bag = MeetingBagCheckReference.EnsureAvailable();
                 bagCheckFinished = false;
@@ -295,6 +299,20 @@ public class DayMeetingController : MonoBehaviour
                    GameState.I.InDialogue)
             {
                 yield return null;
+            }
+
+            // 3일차는 탐색 종료 → 소지품 검사 → 토론 → 마지막 박수.
+            // 회의 상태와 배우들을 마지막 박수가 끝날 때까지 유지한다.
+            if (day == 3)
+            {
+                var debate = new MeetingDebate(meetingChief);
+                yield return debate.Run();
+                if (!debate.Completed) yield break;
+
+                FinalClapController.StartFinal();
+                while (FinalClapController.I != null && FinalClapController.I.IsRunning)
+                    yield return null;
+                yield break;
             }
 
             // 5. 제물 지목
