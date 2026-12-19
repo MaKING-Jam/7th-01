@@ -58,6 +58,9 @@ public class FinalClapController : MonoBehaviour
     [SerializeField] private int awakenToBreak = 3;        // 깨운 '이름 있는' 주민이 이 수 이상이면 침묵 → 1칸 깨짐
     [SerializeField] private int loneFollowWave = 1;       // 3명 깨웠을 때 남은 1명이 혼자 따라 치는 웨이브 ("쳐라!" 다음)
 
+    [Header("촛불 (깨질 때마다 대청이 어두워짐)")]
+    [SerializeField] private float dimPerBreak = 0.18f;   // 3칸 다 깨지면 0.54
+
     [Header("연출")]
     [SerializeField] private float bigScale = 1.5f;
     [SerializeField] private Color redColor = new Color32(0xD8, 0x48, 0x3C, 0xFF);   // 팔레트 RD
@@ -217,6 +220,7 @@ public class FinalClapController : MonoBehaviour
         if (player != null) player.GetComponent<PlayerAnimation>()?.PlayClap();
         if (gauge < MaxGauge) gauge++;
         RefreshGauge();
+        ScreenFx.SetDim(dimPerBreak * (MaxGauge - gauge));
         Debug.Log($"[FinalClap] 플레이어 박수 → 게이지 {gauge}");
     }
 
@@ -227,6 +231,7 @@ public class FinalClapController : MonoBehaviour
         RefreshGauge();
         AudioManager.I?.Play(Sfx.GaugeBreak);
         AudioManager.I?.Play(Sfx.CandleOut);
+        ScreenFx.SetDim(dimPerBreak * (MaxGauge - gauge));   // 촛불 하나 꺼짐 → 대청이 한 단계 어두워짐
 
         // breakCount번째로 깨운 주민 (정 → 최 → 박 → 한 순서에서 깨운 사람만)
         int order = NthAwakened(breakCount);
@@ -237,6 +242,7 @@ public class FinalClapController : MonoBehaviour
         {
             Villager v = FindVillager(VillagerOrder[order]);
             if (v != null && chief != null) v.LookAwayFrom(chief.position);
+            TurnAwayExtras(breakCount - 1);   // v5: 깨어난 일반 주민 2명도 같이 등 돌림
 
             // final_break는 정·최·박 3개만 → 한 씨면 대사 없이 넘어감
             if (order < 3) yield return SayIndexed("final_break", order);
@@ -249,6 +255,7 @@ public class FinalClapController : MonoBehaviour
         int order = FollowerClap();
         if (gauge < MaxGauge) gauge++;
         RefreshGauge();
+        ScreenFx.SetDim(dimPerBreak * (MaxGauge - gauge));   // 회복되면 다시 밝아짐
         Debug.Log($"[FinalClap] {(order >= 0 ? VillagerOrder[order] : "주민")} 따라 침 → 게이지 {gauge}");
         yield return FollowLine(order);
     }
@@ -267,8 +274,22 @@ public class FinalClapController : MonoBehaviour
         int order = FirstNotAwakened();
         Villager v = order >= 0 ? FindVillager(VillagerOrder[order]) : null;
         if (v != null) v.PlayClapOnce();
+
+        // 못 깨운 일반 주민들도 같이 따라 침
+        if (HallCrowd.I != null)
+            foreach (var e in HallCrowd.I.SleepingExtras()) e.PlayClapOnce();
+
         AudioManager.I?.Play(Sfx.ClapSingle);
         return order;
+    }
+
+    /// <summary>n번째 깨짐에 맞춰 깨어난 일반 주민 2명이 이장님에게서 고개를 돌림 (명단 순서대로 2명씩).</summary>
+    private void TurnAwayExtras(int n)
+    {
+        if (HallCrowd.I == null || chief == null) return;
+        var awake = HallCrowd.I.AwakeExtras();
+        for (int i = n * 2; i < n * 2 + 2 && i < awake.Count; i++)
+            awake[i].LookAwayFrom(chief.position);
     }
 
     /// <summary>final_han_clap 대사. 처음 한 번만, 한 씨가 아니면 이름만 바꿔 씀.</summary>
