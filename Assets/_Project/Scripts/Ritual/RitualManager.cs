@@ -26,11 +26,12 @@ public class RitualManager : MonoBehaviour
     [SerializeField] 
     private bool useDemoInterval = false;   // 시연 빌드용
 
-    [Header("판정 (탐색 1.5초 / 회의 1.0초)")]
+    [Header("판정 (탐색 응답 3초 / 회의 삼박 6초)")]
     [SerializeField] 
-    private float responseTime = 1.5f;
+    private float responseTime = 3f;
     [SerializeField] 
-    private float clapInterval = 1f;        // 짝 사이 간격 → 의식 길이 3초
+    private float clapInterval = 1f;        // 탐색 의식의 짝 사이 간격
+    private const float MeetingClapIntervalMultiplier = 2f; // 회의 삼박은 2배 느리게
     [SerializeField] 
     private bool penalizeOffbeat = true;    // 의식 밖 Space +10 (회의 모드에선 끔: 소지품 검사가 Space 사용)
 
@@ -229,7 +230,7 @@ public class RitualManager : MonoBehaviour
 
         int presses = 0, nextClap = 0;
         bool wrongDirection = false, moved = false;
-        float interval = Mathf.Max(0.1f, clapInterval);
+        float interval = Mathf.Max(0.1f, clapInterval) * MeetingClapIntervalMultiplier;
         float duration = interval * 3f;
         float elapsed = 0f;
         while (elapsed < duration && gs != null && player != null)
@@ -284,7 +285,8 @@ public class RitualManager : MonoBehaviour
         int nextClap = 0;
         float practiceWindow = guidedTutorial ? Mathf.Max(responseTime, OpeningPracticeSeconds) : responseTime;
         float normalDuration = clapInterval * 3f;
-        float duration = guidedTutorial ? Mathf.Max(normalDuration, practiceWindow + 0.1f) : normalDuration;
+        float duration = guidedTutorial ? Mathf.Max(normalDuration, practiceWindow + 0.1f)
+            : Mathf.Max(normalDuration, practiceWindow);
         float t = 0f;
 
         while (t < duration)

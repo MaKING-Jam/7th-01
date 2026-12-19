@@ -48,7 +48,7 @@ MonoBehaviour:
   intervalRange: {x: 20, y: 35}
   demoIntervalRange: {x: 12, y: 18}
   useDemoInterval: 0
-  responseTime: 1.5
+  responseTime: 3
   clapInterval: 1
   penalizeOffbeat: 1
   successDelta: -10
