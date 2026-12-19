@@ -76,35 +76,59 @@ public class RitualManager : MonoBehaviour
 
     private void Update()
     {
-        if(MapTransitionManager.I != null && MapTransitionManager.I.IsIndoors)
+        if (IsActive || GameState.I == null)
         {
             return;
         }
 
-        // 디버그: Shift+1 → 의식 즉시 발생
-        bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-        if (shift && Input.GetKeyDown(KeyCode.Alpha1)) TriggerRitual();
-
-        if (IsActive) return;   // 의식 중 판정은 코루틴에서
-
         bool locked = GameState.I.InputLocked;
 
-        // 의식이 아닐 때 박수
-        if (penalizeOffbeat && !locked && Input.GetKeyDown(KeyCode.Space))
+        bool indoors = MapTransitionManager.I != null &&
+                       MapTransitionManager.I.IsIndoors;
+
+        // 디버그: 건물 외부에서만 의식 발생
+        bool shift = Input.GetKey(KeyCode.LeftShift) ||
+                     Input.GetKey(KeyCode.RightShift);
+
+        if (!indoors && !locked &&
+            shift && Input.GetKeyDown(KeyCode.Alpha1))
         {
-            if(player != null)
+            TriggerRitual();
+
+            if (IsActive)
             {
-                player.GetComponent<PlayerAnimation>()?.PlayClap();
+                return;
             }
+        }
+
+        // 실내외 관계없이 의식 밖 박수 시 의심 증가
+        if (penalizeOffbeat &&
+            !locked &&
+            Input.GetKeyDown(KeyCode.Space))
+        {
+            if (player != null)
+            {
+                player.GetComponent<PlayerAnimation>()
+                    ?.PlayClap();
+            }
+
             GameState.I.AddSuspicion(offbeatDelta);
+
             Debug.Log($"[Ritual] 의식 밖 박수 +{offbeatDelta}");
         }
 
-        // 컷신 중에는 타이머 멈춤. 대화 중(InDialogue)에는 계속 흐름 (대화 중에도 의식은 들어옴)
-        if (!autoSchedule || locked) return;
+        // 건물 내부에서는 자동 의식 타이머만 정지
+        if (indoors || !autoSchedule || locked)
+        {
+            return;
+        }
 
         timer -= Time.deltaTime;
-        if (timer <= 0f) TriggerRitual();
+
+        if (timer <= 0f)
+        {
+            TriggerRitual();
+        }
     }
 
     /// <summary>

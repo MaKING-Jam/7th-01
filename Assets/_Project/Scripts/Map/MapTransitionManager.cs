@@ -14,7 +14,7 @@ public class MapTransitionManager : MonoBehaviour
 
     public GameObject CurrentArea => currentArea;
 
-    public bool IsIndoors => currentArea != null && outsideArea != null && currentArea != outsideArea;
+    public bool IsIndoors => currentArea != null && (outsideArea != null ? currentArea != outsideArea : currentArea.name != "Outside");
 
     private bool isTransitioning;
 
