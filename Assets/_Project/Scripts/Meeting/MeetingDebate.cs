@@ -49,7 +49,7 @@ public sealed class MeetingDebate
     [Serializable]
     private sealed class Statement
     {
-        public string id, speaker, name, answer, awaken;
+        public string id, speaker, name, answer, awaken, contradiction_phrase;
         public int round, contradiction;
         public string[] lines;
         public DialogueMap press;
@@ -156,6 +156,25 @@ public sealed class MeetingDebate
         return text;
     }
 
+    private static string EmphasizeContradiction(Statement statement, int index, string text)
+    {
+        // 정답 발언의 실제 모순 구절에만 볼드 태그를 붙인다.
+        // 정답 판정용 인덱스나 대사 원문은 변경하지 않는다.
+        if (index != statement.contradiction || string.IsNullOrEmpty(statement.contradiction_phrase))
+            return text;
+
+        string phrase = statement.contradiction_phrase;
+        int start = text.IndexOf(phrase, StringComparison.Ordinal);
+        if (start < 0)
+        {
+            Debug.LogWarning("[Debate] 반박 강조 구절을 찾을 수 없습니다: " + statement.id);
+            return text;
+        }
+
+        return text.Substring(0, start) + "<b>" + phrase + "</b>" +
+            text.Substring(start + phrase.Length);
+    }
+
     private DialogueLine StatementLine(Statement statement, int index)
     {
         return new DialogueLine
@@ -187,8 +206,9 @@ public sealed class MeetingDebate
                 (canSkip ? "\nE 넘기기" : "");
 
             AcquirePrompt();
-            dialogue.ShowDebatePrompt(line, statement.name, line.text + "\n" + hint,
-                firstRead, firstRead);
+            string statementText = EmphasizeContradiction(statement, index, line.text);
+            dialogue.ShowDebatePrompt(line, statement.name, statementText + "\n" + hint,
+                firstRead, firstRead, richText: true);
             yield return null; // 직전 대사에서 마지막으로 누른 Z를 추궁으로 소비하지 않음.
 
             while (true)

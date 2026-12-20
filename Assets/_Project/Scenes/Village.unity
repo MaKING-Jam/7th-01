@@ -15297,7 +15297,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   moveSpeed: 3.75
-  holdThreshold: 0.3
+  holdThreshold: 0.6
 --- !u!114 &1623897572
 MonoBehaviour:
   m_ObjectHideFlags: 0

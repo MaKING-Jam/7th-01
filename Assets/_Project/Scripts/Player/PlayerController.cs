@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 public class PlayerController : MonoBehaviour
 {
     [SerializeField] private float moveSpeed = 3.75f;
-    [SerializeField] private float holdThreshold = 0.3f; //방향키 짧게 누르는 것과 길게 누르는 것 구분 기준 시간
+    [SerializeField] private float holdThreshold = 0.6f; // 의식 중 방향키 0.6초 미만: 회전만, 이상: 이동
 
     private Rigidbody2D rb;
     private Vector2 moveDirection; //이동 방향

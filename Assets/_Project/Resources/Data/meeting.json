@@ -21,6 +21,7 @@
     "그러니 새로 온 사람은 금방 티가 나죠."
    ],
    "contradiction": 1,
+   "contradiction_phrase": "여기서 나고 자랐어요",
    "answer": "missing_list",
    "press": {
     "1": [
@@ -119,6 +120,7 @@
     "우물가는 이장님 허락 없이 못 가는 곳이니까."
    ],
    "contradiction": 1,
+   "contradiction_phrase": "아무도 우물가에 안 갔어",
    "answer": "wet_shoes",
    "press": {
     "1": [
@@ -223,6 +225,7 @@
     "떠난 사람들은 다 취업해서 나간 거예요."
    ],
    "contradiction": 1,
+   "contradiction_phrase": "사라진 사람은 없어요",
    "answer": "ledger",
    "press": {
     "2": [
@@ -327,6 +330,7 @@
     "마을 밖에는… 한 번도 못 나가 봤어요."
    ],
    "contradiction": 1,
+   "contradiction_phrase": "이 마을에서 태어났어요",
    "answer": "diary",
    "press": {
     "2": [
@@ -425,6 +429,7 @@
     "박수가 멈추면, 마을 모두가 죽는다."
    ],
    "contradiction": 2,
+   "contradiction_phrase": "모두가 죽는다",
    "answer": "ritual_order",
    "press": {
     "2": [

@@ -301,6 +301,7 @@ public class DialogueSystem : MonoBehaviour
 
         debatePromptActive = false;
         debatePromptTyping = false;
+        bodyText.richText = false;
         currentLines = lines;
         useOpeningTyping = openingTyping;
         currnetIndex = 0;
@@ -422,7 +423,7 @@ public class DialogueSystem : MonoBehaviour
     }
 
     // 토론 선택 화면은 기존 대사창·Galmuri·초상화를 재사용하지만 일반 Z 진행은 하지 않는다.
-    public void ShowDebatePrompt(DialogueLine line, string title, string content, bool typeText, bool playFx, Sprite evidenceIcon = null)
+    public void ShowDebatePrompt(DialogueLine line, string title, string content, bool typeText, bool playFx, Sprite evidenceIcon = null, bool richText = false)
     {
         if (IsPlaying || !isActiveAndEnabled || line == null) return;
         debatePromptActive = true;
@@ -454,6 +455,8 @@ public class DialogueSystem : MonoBehaviour
         bodyText.color = GameTextPalette.White;
         bodyText.pageToDisplay = 1;
         bodyText.maxVisibleCharacters = int.MaxValue;
+        // 토론 발언에서만 <b> 강조 태그를 해석한다. 일반 대사/단서 설명은 원문 유지.
+        bodyText.richText = richText;
         bodyText.text = content;
         // 긴 단서 설명도 다음 페이지 없이 대사창 안에 맞춤.
         Rect area = bodyText.rectTransform.rect;
@@ -474,6 +477,7 @@ public class DialogueSystem : MonoBehaviour
         if (!debatePromptActive) return;
         debatePromptActive = false;
         debatePromptTyping = false;
+        bodyText.richText = false;
         if (!IsPlaying && isActiveAndEnabled) ShowIdleHud();
     }
 
