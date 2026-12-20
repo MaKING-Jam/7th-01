@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// 엔딩 진행. EndingRouter.Result를 읽어서
 /// 탈출 = ending_escape / 히든 = ending_escape → ending_hidden / 제물 = ending_sacrifice
-/// 를 BGM·배경과 함께 재생하고, 끝나면 "Z: 타이틀로" → Z로 타이틀.
+/// 를 BGM·배경과 함께 재생하고, 크레딧이 끝나면 타이틀로 복귀.
 /// </summary>
 public class EndingController : MonoBehaviour
 {
@@ -25,7 +25,7 @@ public class EndingController : MonoBehaviour
     private AudioSource sceneSfx;
 
     [Header("끝")]
-    [SerializeField] private GameObject endCard;      // "Z: 타이틀로" 글자 (처음엔 꺼 둠)
+    [SerializeField] private GameObject endCard;      // 기존 글자는 숨기고 갈무리 폰트만 크레딧에서 재사용
     [SerializeField] private string titleScene = "Title";
 
     [Header("테스트용")]
@@ -78,14 +78,11 @@ public class EndingController : MonoBehaviour
             }
         }
 
-        AudioManager.I?.StopAmbience(0.5f);
+        // 현재 엔딩 BGM과 재생 중인 환경음은 크레딧 동안 그대로 이어진다.
         ScreenFx.Zoom(false);
         Debug.Log($"[Ending] {ending} 끝");
-        if (endCard != null) endCard.SetActive(true);
-
-        // 마지막 Z가 바로 넘어가지 않게 한 프레임 쉼
-        yield return null;
-        while (!Input.GetKeyDown(KeyCode.Z)) yield return null;
+        // 기존 Z: 타이틀로 화면은 다시 켜지지 않는다. 크레딧 종료 후 타이틀로 복귀한다.
+        yield return EndingCredits.Play(endCard);
 
         AudioManager.I?.StopAmbience(0f);
         AudioManager.I?.StopBgm();
