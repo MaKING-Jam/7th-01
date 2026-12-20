@@ -18,6 +18,8 @@ public class GameOverController : MonoBehaviour
     [SerializeField] private float openedEyesSeconds = 2f;
 
     private bool initialized;
+    private bool initializationFailed;
+    private bool initializing;
     private bool reloadStarted;
     private bool showing;
     private bool ready;
@@ -62,70 +64,110 @@ public class GameOverController : MonoBehaviour
     {
         foreach (var existing in FindObjectsOfType<GameOverController>(true))
             if (existing.gameObject.scene == scene && existing.isActiveAndEnabled &&
-                existing.initialized) return existing;
+                existing.TryInitialize()) return existing;
 
         // 원본 프리팹은 기존 Prefabs 폴더에 유지. Resources에는 참조 에셋만 둔다.
-        var prefab = GameOverPrefabReference.LoadPrefab();
-        if (prefab != null)
+        GameObject instance = null;
+        try
         {
-            var instance = Instantiate(prefab);
-            instance.name = "[GameOver]";
-            if (instance.scene != scene) SceneManager.MoveGameObjectToScene(instance, scene);
-            var existing = instance.GetComponent<GameOverController>();
-            if (existing != null && existing.isActiveAndEnabled && existing.initialized)
-                return existing;
-
-            Debug.LogWarning("[GameOver] 원본 프리팹 초기화 실패 → 임시 Canvas로 복구.");
+            var prefab = GameOverPrefabReference.LoadPrefab();
+            if (prefab != null)
+            {
+                instance = Instantiate(prefab);
+                instance.name = "[GameOver]";
+                if (instance.scene != scene) SceneManager.MoveGameObjectToScene(instance, scene);
+                var existing = instance.GetComponent<GameOverController>();
+                // Awake 실행 타이밍에만 의존하지 않고 여기서도 직접 초기화한다.
+                if (existing != null && existing.isActiveAndEnabled && existing.TryInitialize())
+                    return existing;
+            }
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogException(ex);
+        }
+        if (instance != null)
+        {
             instance.SetActive(false);
             Destroy(instance);
         }
 
-        // 원본 레퍼런스나 프리팹이 끊긴 경우에도 이미지와 재시도 UI를 생성한다.
-        var root = new GameObject("[GameOver]", typeof(RectTransform), typeof(Canvas),
-            typeof(CanvasScaler), typeof(GraphicRaycaster));
-        if (root.scene != scene) SceneManager.MoveGameObjectToScene(root, scene);
-        root.SetActive(false);
-        root.layer = 5;
-        var canvas = root.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        var scaler = root.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(480f, 270f);
-        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-
-        var panel = CreateRect("GameOverPanel", root.transform);
-        var font = DialogueSystem.I != null ? DialogueSystem.I.BodyFont : null;
-        // PrepareArtwork에서 프리팹의 라벨처럼 재사용 (그림 누락 시 제목 대체 + 다시 하기).
-        foreach (string name in new[] { "FallbackTitle", "RetryLabel" })
+        Debug.LogWarning("[GameOver] 원본 프리팹을 사용할 수 없음 → 독립 Canvas 준비.");
+        GameObject root = null;
+        try
         {
-            var label = CreateRect(name, panel).gameObject.AddComponent<TextMeshProUGUI>();
-            if (font != null) label.font = font;
+            root = new GameObject("[GameOver]", typeof(RectTransform), typeof(Canvas),
+                typeof(CanvasScaler), typeof(GraphicRaycaster));
+            if (root.scene != scene) SceneManager.MoveGameObjectToScene(root, scene);
+            root.SetActive(false);
+            root.layer = 5;
+            var canvas = root.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = root.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(480f, 270f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+
+            var panelRect = CreateRect("GameOverPanel", root.transform);
+            // 필수 UI 컴포넌트를 실제 생성하고 연결해 둔다.
+            panelRect.gameObject.AddComponent<CanvasGroup>();
+            panelRect.gameObject.AddComponent<Image>();
+            var font = DialogueSystem.I != null ? DialogueSystem.I.BodyFont : null;
+            foreach (string name in new[] { "FallbackTitle", "RetryLabel" })
+            {
+                var label = CreateRect(name, panelRect).gameObject.AddComponent<TextMeshProUGUI>();
+                if (font != null) label.font = font;
+            }
+
+            var controller = root.AddComponent<GameOverController>();
+            controller.panel = panelRect.gameObject;
+            root.SetActive(true);
+            if (controller.TryInitialize() && controller.isActiveAndEnabled) return controller;
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogException(ex);
+        }
+        if (root != null)
+        {
+            root.SetActive(false);
+            Destroy(root);
         }
 
-        var controller = root.AddComponent<GameOverController>();
-        controller.panel = panel.gameObject;
-        root.SetActive(true);  // panel 연결을 마친 뒤 Awake/OnEnable 실행
-        if (controller.initialized && controller.isActiveAndEnabled) return controller;
-
-        root.SetActive(false);
-        Destroy(root);
-        Debug.LogError("[GameOver] 게임오버 UI 초기화 실패.");
+        Debug.LogError("[GameOver] 게임오버 Canvas 초기화 실패. 앞에 출력된 예외를 확인하세요.");
         return null;
     }
 
     private void Awake()
     {
-        if (panel == null)
-        {
-            Debug.LogError("[GameOver] 기존 GameOverPanel 연결 없음.", this);
-            enabled = false;
-            return;
-        }
+        // 런타임 AddComponent 직후에는 panel이 아직 없을 수 있다.
+        if (panel != null) TryInitialize();
+    }
 
-        PrepareArtwork();
-        panel.SetActive(false);
-        initialized = panelGroup != null && artwork != null && background != null &&
-            caughtText != null && retryButton != null && black != null;
+    private bool TryInitialize()
+    {
+        if (initialized) return true;
+        if (initializing || initializationFailed || panel == null) return false;
+        initializing = true;
+        try
+        {
+            PrepareArtwork();
+            panel.SetActive(false);
+            initialized = panelGroup != null && artwork != null && background != null &&
+                caughtText != null && retryButton != null && black != null;
+            if (!initialized) Debug.LogWarning("[GameOver] Canvas 필수 컴포넌트 누락.", this);
+            initializationFailed = !initialized;
+            return initialized;
+        }
+        catch (System.Exception ex)
+        {
+            initializationFailed = true;
+            if (panel != null) panel.SetActive(false);
+            Debug.LogError("[GameOver] Canvas 초기화 중 예외 발생.", this);
+            Debug.LogException(ex, this);
+            return false;
+        }
+        finally { initializing = false; }
     }
 
     private void OnEnable()
@@ -191,7 +233,9 @@ public class GameOverController : MonoBehaviour
             canvas.sortingOrder = 32000;
         }
 
-        panelGroup = panel.GetComponent<CanvasGroup>() ?? panel.AddComponent<CanvasGroup>();
+        // Unity 오브젝트의 fake-null은 C# ??로 검사하면 실제 누락을 처리하지 못할 수 있다.
+        panelGroup = panel.GetComponent<CanvasGroup>();
+        if (panelGroup == null) panelGroup = panel.AddComponent<CanvasGroup>();
         panelGroup.interactable = true;
         panelGroup.blocksRaycasts = true;
         var panelImage = panel.GetComponent<Image>();
@@ -240,7 +284,8 @@ public class GameOverController : MonoBehaviour
         retryLabel.raycastTarget = true;
         retryLabel.gameObject.SetActive(true);
 
-        retryButton = retryLabel.GetComponent<Button>() ?? retryLabel.gameObject.AddComponent<Button>();
+        retryButton = retryLabel.GetComponent<Button>();
+        if (retryButton == null) retryButton = retryLabel.gameObject.AddComponent<Button>();
         retryButton.targetGraphic = retryLabel;
         var colors = retryButton.colors;
         colors.normalColor = Color.white;
@@ -266,16 +311,31 @@ public class GameOverController : MonoBehaviour
         ready = false;
         reloadStarted = false;
 
-        artwork.SetActive(true);
-        background.sprite = closedEyes != null ? closedEyes : openedEyes;
-        background.enabled = background.sprite != null;
-        caughtText.enabled = caughtText.sprite != null;
-        if (fallbackTitle != null) fallbackTitle.gameObject.SetActive(caughtText.sprite == null);
-        retryButton.gameObject.SetActive(true);
-        retryButton.interactable = false;
-        black.color = Color.clear;
-        panelGroup.alpha = 0f;
-        panel.SetActive(true);
+        try
+        {
+            artwork.SetActive(true);
+            background.sprite = closedEyes != null ? closedEyes : openedEyes;
+            background.enabled = background.sprite != null;
+            caughtText.enabled = caughtText.sprite != null;
+            if (fallbackTitle != null) fallbackTitle.gameObject.SetActive(caughtText.sprite == null);
+            retryButton.gameObject.SetActive(true);
+            retryButton.interactable = false;
+            black.color = Color.clear;
+            panelGroup.alpha = 0f;
+            panel.SetActive(true);
+        }
+        catch (System.Exception ex)
+        {
+            initialized = false;
+            initializationFailed = true;
+            Debug.LogError("[GameOver] Canvas 표시 중 오류.", this);
+            Debug.LogException(ex, this);
+            if (panel != null) panel.SetActive(false);
+            enabled = false;
+            // 실패한 런타임 인스턴스는 제거하고 GameState의 정상 UI 재시도를 허용한다.
+            if (gameObject.name == "[GameOver]") Destroy(gameObject);
+            return;
+        }
         // UI 활성화가 끝난 뒤에만 재시도 상태를 켠다. 초기화 오류가 입력 잠금만 남기지 않게.
         showing = true;
         state.BeginDayRetry();
@@ -287,7 +347,7 @@ public class GameOverController : MonoBehaviour
     {
         yield return Fade(0f, 1f, value => panelGroup.alpha = value);
         ready = true;
-        retryButton.interactable = true;
+        if (retryButton != null) retryButton.interactable = true;
     }
 
     private void Update()
@@ -332,7 +392,7 @@ public class GameOverController : MonoBehaviour
             Debug.LogError("[DayRetry] 일차 시작 상태가 저장되지 않았습니다.");
             if (state != null) state.EndDayRetry();
             showing = false;
-            panel.SetActive(false);
+            if (panel != null) panel.SetActive(false);
             yield break;
         }
 
