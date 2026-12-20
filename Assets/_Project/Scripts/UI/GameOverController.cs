@@ -7,7 +7,7 @@ using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 의심 100 → 감은 눈 + 붙잡혔다 화면으로 페이드인 → 다시 하기 →
+/// 의심 100 → 감은 눈 + 붙잡혔다 화면으로 페이드인 → 부활하기 →
 /// 뜬 눈으로 즉시 전환 → 2초 정지 → 암전 중 해당 일차 시작 상태 복귀 → 페이드인.
 /// </summary>
 [DefaultExecutionOrder(100)]
@@ -274,9 +274,10 @@ public class GameOverController : MonoBehaviour
             retryLabel = CreateRect("Retry", artRect).gameObject.AddComponent<TextMeshProUGUI>();
 
         retryLabel.transform.SetParent(artRect, false);
-        Center(retryLabel.rectTransform, new Vector2(0f, -12f), new Vector2(84f, 24f));
+        // 아래쪽 두 주민의 몸 사이 빈 공간(480x270 기준 x228, y220)에 배치.
+        Center(retryLabel.rectTransform, new Vector2(-12f, -85f), new Vector2(84f, 24f));
         retryLabel.gameObject.name = "RetryButton";
-        retryLabel.text = "Z 다시 하기";
+        retryLabel.text = "부활하기";
         retryLabel.fontSize = 11f;
         retryLabel.enableAutoSizing = false;
         retryLabel.alignment = TextAlignmentOptions.Center;
