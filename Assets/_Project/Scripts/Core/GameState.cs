@@ -38,6 +38,7 @@ public class GameState : MonoBehaviour
     /// <summary>의심 증감. 0~100으로 자르고 SuspicionChanged 발생. 100에 처음 닿으면 Caught 발생.</summary>
     public void AddSuspicion(int v)
     {
+        if (DayRetryInProgress) return;
         int before = Suspicion;
         Suspicion = Mathf.Clamp(Suspicion + v, 0, MaxSuspicion);
 
@@ -51,6 +52,7 @@ public class GameState : MonoBehaviour
     /// <summary>의심 값 직접 지정 (체크포인트 복귀·디버그용). SuspicionChanged만 발생, Caught는 안 냄.</summary>
     public void SetSuspicion(int v)
     {
+        if (DayRetryInProgress) return;
         Suspicion = Mathf.Clamp(v, 0, MaxSuspicion);
         GameEvents.RaiseSuspicionChanged(Suspicion);
     }
@@ -74,28 +76,125 @@ public class GameState : MonoBehaviour
     /// <summary>설득 단서 획득. 처음 얻었을 때만 ClueCollected 발생.</summary>
     public void AddClue(string id)
     {
+        if (DayRetryInProgress) return;
         if (clues.Add(id)) GameEvents.RaiseClueCollected(id);
     }
 
     /// <summary>취재 단서 획득 (v2). 계약상 이벤트 없음.</summary>
     public void AddPressClue(string id)
     {
+        if (DayRetryInProgress) return;
         pressClues.Add(id);
         collectedPressHistory.Add(id);
     }
 
     /// <summary>소지품 검사에서 압수 (v2).</summary>
-    public void RemovePressClue(string id) => pressClues.Remove(id);
+    public void RemovePressClue(string id) { if (!DayRetryInProgress) pressClues.Remove(id); }
 
     /// <summary>주민 깨우기. 처음 깨웠을 때만 VillagerAwakened 발생.</summary>
     public void Awaken(string id)
     {
+        if (DayRetryInProgress) return;
         if (awakened.Add(id)) GameEvents.RaiseVillagerAwakened(id);
     }
 
     // ── 플래그 (A가 켜고 끔) ───────────────────────────────
     public bool InDialogue;    // 대화 중. 대화 중이어도 의식은 들어옴
-    public bool InputLocked;   // 컷신 등 전체 입력 잠금
+    private bool inputLocked;
+    // 게임오버/일차 복귀 중에는 기존 대화·미니게임이 잠금을 해제해도 입력 금지.
+    public bool InputLocked
+    {
+        get => inputLocked || DayRetryInProgress;
+        set => inputLocked = value;
+    }
+
+    public bool DayRetryInProgress { get; private set; }
+
+    private sealed class DayStartSnapshot
+    {
+        public int Day, Suspicion;
+        public float Seconds;
+        public HashSet<string> Clues, PressClues, PressHistory, Awakened, TalkedNpcs;
+        public bool HasLocation, TutorialDone;
+        public string AreaName;
+        public Vector3 AreaPosition, PlayerPosition;
+    }
+
+    private DayStartSnapshot dayStart;
+    public bool DayStartTutorialCompleted => dayStart != null && dayStart.TutorialDone;
+
+    private void SaveDayStart()
+    {
+        dayStart = new DayStartSnapshot
+        {
+            Day = Day,
+            Seconds = TimeLeft,
+            Suspicion = Suspicion,
+            Clues = new HashSet<string>(clues),
+            PressClues = new HashSet<string>(pressClues),
+            PressHistory = new HashSet<string>(collectedPressHistory),
+            Awakened = new HashSet<string>(awakened),
+            TalkedNpcs = new HashSet<string>(talkedNpcs)
+        };
+    }
+
+    // 1일차는 오프닝/안내 종료 직후, 2·3일차는 다음 날 이동 직후 저장한다.
+    public void CaptureDayStartLocation()
+    {
+        if (DayRetryInProgress || dayStart == null || dayStart.Day != Day || dayStart.HasLocation) return;
+        var map = MapTransitionManager.I;
+        var player = FindObjectOfType<PlayerController>();
+        if (map == null || map.CurrentArea == null || player == null || map.IsTransitioning) return;
+
+        dayStart.AreaName = map.CurrentArea.name;
+        dayStart.AreaPosition = map.CurrentArea.transform.position;
+        dayStart.PlayerPosition = player.transform.position;
+        dayStart.TutorialDone = RitualManager.I != null && RitualManager.I.TutorialCompleted;
+        dayStart.HasLocation = true;
+    }
+
+    public void BeginDayRetry()
+    {
+        DayRetryInProgress = true;
+    }
+
+    public bool RestoreDayStart()
+    {
+        if (dayStart == null || dayStart.Day != Day) return false;
+
+        Day = dayStart.Day;
+        TimeLeft = dayStart.Seconds;
+        Suspicion = dayStart.Suspicion;
+        ChiefAway = false;
+        RitualMissedToday = false;
+        clues.Clear(); clues.UnionWith(dayStart.Clues);
+        pressClues.Clear(); pressClues.UnionWith(dayStart.PressClues);
+        collectedPressHistory.Clear(); collectedPressHistory.UnionWith(dayStart.PressHistory);
+        awakened.Clear(); awakened.UnionWith(dayStart.Awakened);
+        talkedNpcs.Clear(); talkedNpcs.UnionWith(dayStart.TalkedNpcs);
+        InDialogue = false;
+        inputLocked = false;
+        GameEvents.RaiseSuspicionChanged(Suspicion);
+        return true;
+    }
+
+    // 새 Village의 Awake 이후, 탐색 타이머가 시작되기 전에 실제 맵과 좌표 복구.
+    public void RestoreDayStartLocation()
+    {
+        if (!DayRetryInProgress || dayStart == null || !dayStart.HasLocation) return;
+        var map = MapTransitionManager.I;
+        var player = FindObjectOfType<PlayerController>();
+        if (map == null || player == null ||
+            !map.RestoreDayStart(player, dayStart.AreaName, dayStart.AreaPosition, dayStart.PlayerPosition))
+            Debug.LogWarning("[DayRetry] 시작 위치 복원 실패. Village 기본 스폰으로 시작합니다.");
+    }
+
+    public void EndDayRetry()
+    {
+        InDialogue = false;
+        inputLocked = false;
+        DayRetryInProgress = false;
+    }
 
     // ── v3: 날짜 / 시간 / 이장님 ───────────────────────────
     public int   Day       { get; private set; }  // 1~3
@@ -105,26 +204,30 @@ public class GameState : MonoBehaviour
     /// <summary>[계약 외 추가] 새 하루 시작. DayManager가 호출. DayStarted 발생.</summary>
     public void StartDay(int day, float exploreSeconds)
     {
+        if (DayRetryInProgress) return;
         Day = day;
         TimeLeft = exploreSeconds;
         ChiefAway = false;
         RitualMissedToday = false;
+        SaveDayStart();
         GameEvents.RaiseDayStarted(day);
     }
 
     /// <summary>남은 시간 깎기. 매 프레임 진행(DayManager)과 이장님 대화 페널티(A) 둘 다 이걸로.</summary>
     public void ConsumeTime(float sec)
     {
-        TimeLeft = Mathf.Max(0f, TimeLeft - sec);
+        if (!DayRetryInProgress) TimeLeft = Mathf.Max(0f, TimeLeft - sec);
     }
 
     /// <summary>[계약 외 추가] 이장님 자리 비움 켜고 끄기. DayManager(이장님 스케줄)가 호출.</summary>
-    public void SetChiefAway(bool away) => ChiefAway = away;
+    public void SetChiefAway(bool away) { if (!DayRetryInProgress) ChiefAway = away; }
 
     // ── 새 게임 ────────────────────────────────────────────
     /// <summary>[계약 외 추가] 타이틀에서 새로 시작할 때 전부 초기화.</summary>
     public void ResetForNewGame()
     {
+        DayRetryInProgress = false;
+        dayStart = null;
         Suspicion = 0;
         clues.Clear(); 
         collectedPressHistory.Clear();
@@ -145,7 +248,7 @@ public class GameState : MonoBehaviour
     public bool RitualMissedToday { get; private set; }
 
     /// <summary>v4: 의식 실패 시 RitualManager가 호출. 튜토리얼 의식은 호출하지 않음.</summary>
-    public void MarkRitualMissed() => RitualMissedToday = true;
+    public void MarkRitualMissed() { if (!DayRetryInProgress) RitualMissedToday = true; }
 
     private readonly HashSet<string> talkedNpcs = new HashSet<string>();
 
@@ -156,6 +259,6 @@ public class GameState : MonoBehaviour
 
     public void MarkTalkedTo(string id)
     {
-        talkedNpcs.Add(id);
+        if (!DayRetryInProgress) talkedNpcs.Add(id);
     }
 }

@@ -77,6 +77,7 @@ public class RitualManager : MonoBehaviour
     private LandmarkMarker[] markers;
     private float timer;
     private bool tutorialDone;
+    public bool TutorialCompleted => tutorialDone;
 
     private void Awake()
     {
@@ -96,6 +97,9 @@ public class RitualManager : MonoBehaviour
 
         if (player == null) Debug.LogWarning("[Ritual] PlayerController를 못 찾음");
         if (markers.Length == 0) Debug.LogWarning("[Ritual] LandmarkMarker가 씬에 없음");
+
+        if (GameState.I != null && GameState.I.DayRetryInProgress)
+            tutorialDone = GameState.I.DayStartTutorialCompleted;
 
         ResetTimer();
     }
