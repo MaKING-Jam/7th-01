@@ -26,6 +26,12 @@ public class DayHUD : MonoBehaviour
     private void Update()
     {
         var gs = GameState.I;
+        // 씬 전환/Play 재시작 중 GameState가 아직 준비되지 않았다면 다음 프레임에 갱신.
+        if (gs == null)
+        {
+            shownDay = -1;
+            return;
+        }
 
         // 일차는 바뀔 때만 글자 갱신 (TMP는 글자 바꿀 때마다 메시를 다시 만듦)
         if (dayText != null && gs.Day != shownDay)
