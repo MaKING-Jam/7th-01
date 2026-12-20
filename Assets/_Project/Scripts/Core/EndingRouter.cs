@@ -27,7 +27,9 @@ public static class EndingRouter
     private static bool sacrificeHallPlayed;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetForPlaySession()
+    private static void ResetForPlaySession() => ResetForNewGame();
+
+    public static void ResetForNewGame()
     {
         Result = EndingType.Sacrifice;
         hasPendingResult = false;
