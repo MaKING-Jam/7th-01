@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 using TMPro;
 
 [DefaultExecutionOrder(-100)]
@@ -10,7 +11,7 @@ public class ClueInventoryUI : MonoBehaviour
     [Header("인벤토리 UI")]
     [SerializeField] private GameObject inventoryPanel;
     [SerializeField] private GameObject slotRoot;
-    [SerializeField] private SpriteRenderer[] slots;
+    [SerializeField] private Image[] slots;
 
     [Header("슬롯 스프라이트")]
     [SerializeField] private Sprite normalSlotSprite;
@@ -24,27 +25,31 @@ public class ClueInventoryUI : MonoBehaviour
 
     public bool IsSelecting { get; private set; }
 
-    // 선택된 슬롯의 단서 정보만 공개. 이름 표시 위치와 슬롯 배치는 그대로 둔다.
     public ClueInfo SelectedClue =>
         IsSelecting && displayedClues != null &&
-        selectedIndex >= 0 && selectedIndex < displayedClues.Length
+        selectedIndex >= 0 &&
+        selectedIndex < displayedClues.Length
             ? displayedClues[selectedIndex] : null;
 
     private const int Columns = 2;
 
     private int selectedIndex;
 
-    private SpriteRenderer[] icons;
+    private Image[] icons;
     private ClueInfo[] displayedClues;
 
     private Dictionary<string, Sprite> spriteMap
         = new Dictionary<string, Sprite>();
 
-    // 토론 제시 창에서도 인벤토리의 기존 원본 아이콘을 사용한다.
     public Sprite GetClueIcon(ClueInfo clue)
     {
-        if (clue == null || string.IsNullOrEmpty(clue.icon)) return null;
-        return spriteMap.TryGetValue(clue.icon, out Sprite icon) ? icon : null;
+        if (clue == null || string.IsNullOrEmpty(clue.icon))
+        {
+            return null;
+        }
+
+        return spriteMap.TryGetValue(clue.icon, out Sprite icon)
+            ? icon : null;
     }
 
     private void Awake()
@@ -62,31 +67,43 @@ public class ClueInventoryUI : MonoBehaviour
             }
         }
 
-        icons = new SpriteRenderer[slots.Length];
+        icons = new Image[slots.Length];
         displayedClues = new ClueInfo[slots.Length];
 
-        // 아이템 표시용 SpriteRenderer 생성
+        // 각 슬롯 내부에 아이템 표시용 UI Image 생성
         for (int i = 0; i < slots.Length; i++)
         {
-            GameObject iconObject = new GameObject("Icon");
+            GameObject iconObject = new GameObject(
+                "Icon",
+                typeof(RectTransform),
+                typeof(Image)
+            );
+
+            iconObject.layer = slots[i].gameObject.layer;
 
             iconObject.transform.SetParent(
                 slots[i].transform, false
             );
 
-            SpriteRenderer icon =
-                iconObject.AddComponent<SpriteRenderer>();
+            RectTransform rect =
+                iconObject.GetComponent<RectTransform>();
 
-            icon.sortingLayerID =
-                slots[i].sortingLayerID;
+            // 슬롯 크기의 85% 영역 사용
+            rect.anchorMin = new Vector2(0.075f, 0.075f);
+            rect.anchorMax = new Vector2(0.925f, 0.925f);
 
-            icon.sortingOrder =
-                slots[i].sortingOrder + 1;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
 
-            icon.sharedMaterial =
-                slots[i].sharedMaterial;
+            rect.localScale = Vector3.one;
 
+            Image icon = iconObject.GetComponent<Image>();
+
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
             icon.enabled = false;
+
+            slots[i].raycastTarget = false;
 
             icons[i] = icon;
         }
@@ -139,7 +156,6 @@ public class ClueInventoryUI : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.E))
         {
             SetSelecting(!IsSelecting);
-
             return;
         }
 
@@ -148,7 +164,6 @@ public class ClueInventoryUI : MonoBehaviour
             return;
         }
 
-        // 방향키로 슬롯 이동
         if (Input.GetKeyDown(KeyCode.UpArrow))
         {
             MoveSelection(0, -1);
@@ -172,7 +187,6 @@ public class ClueInventoryUI : MonoBehaviour
         Refresh();
     }
 
-    // 선택 모드 켜기 / 끄기
     private void SetSelecting(bool selecting)
     {
         IsSelecting = selecting;
@@ -185,7 +199,6 @@ public class ClueInventoryUI : MonoBehaviour
         RefreshSelection();
     }
 
-    // 선택한 슬롯 이동
     private void MoveSelection(int x, int y)
     {
         int column = selectedIndex % Columns;
@@ -213,7 +226,7 @@ public class ClueInventoryUI : MonoBehaviour
         RefreshSelection();
     }
 
-    // 슬롯 강조 이미지 및 아이템 이름 갱신
+    // 슬롯 선택 이미지 및 아이템 이름 갱신
     private void RefreshSelection()
     {
         for (int i = 0; i < slots.Length; i++)
@@ -237,7 +250,7 @@ public class ClueInventoryUI : MonoBehaviour
         );
     }
 
-    // 현재 소지한 단서를 인벤토리에 표시
+    // 현재 소지한 단서 표시
     public void Refresh()
     {
         if (GameState.I == null)
@@ -259,19 +272,14 @@ public class ClueInventoryUI : MonoBehaviour
                 break;
             }
 
-            // 슬롯에 어떤 단서가 있는지 저장
             displayedClues[slotIndex] = clue;
 
-            spriteMap.TryGetValue(
-                clue.icon, out Sprite sprite
-            );
-
-            SetIcon(slotIndex, sprite);
+            SetIcon(slotIndex, GetClueIcon(clue));
 
             slotIndex++;
         }
 
-        // 비어 있는 슬롯 초기화
+        // 빈 슬롯 초기화
         for (int i = slotIndex; i < icons.Length; i++)
         {
             displayedClues[i] = null;
@@ -284,35 +292,12 @@ public class ClueInventoryUI : MonoBehaviour
 
     private void SetIcon(int index, Sprite sprite)
     {
-        SpriteRenderer icon = icons[index];
-
-        if (icon.sprite == sprite &&
-            icon.enabled == (sprite != null))
-        {
-            return;
-        }
+        Image icon = icons[index];
 
         icon.sprite = sprite;
         icon.enabled = sprite != null;
-
-        if (sprite == null)
-        {
-            return;
-        }
-
-        Vector2 slotSize = normalSlotSprite.bounds.size;
-        Vector2 itemSize = sprite.bounds.size;
-
-        float scale = Mathf.Min(
-            slotSize.x / itemSize.x,
-            slotSize.y / itemSize.y
-        ) * 0.85f;
-
-        icon.transform.localScale =
-            new Vector3(scale, scale, 1f);
     }
 
-    // 의식 시작 시 선택 모드 종료
     private void OnRitualStarted(Landmark landmark)
     {
         SetSelecting(false);

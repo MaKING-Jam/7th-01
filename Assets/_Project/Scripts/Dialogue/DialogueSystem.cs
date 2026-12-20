@@ -169,7 +169,6 @@ public class DialogueSystem : MonoBehaviour
 
         if (ShowsExplorationHud)
         {
-            RaisePortraitFrameOrder();
             CreateIdleLocation();
             CreateStatusNotices();
         }
@@ -670,17 +669,6 @@ public class DialogueSystem : MonoBehaviour
         if (nameFade != null) nameFade.alpha = alpha;
         if (bodyFade != null) bodyFade.alpha = alpha;
         if (nameTagFade != null) nameTagFade.alpha = alpha;
-    }
-
-    private void RaisePortraitFrameOrder()
-    {
-        // 실제 Village의 DialogueRoot 직속 초상화 프레임만 캐릭터 위에 둔다.
-        // 게임 화면 배경/HUD 전체나 NPC의 SpriteRenderer는 건드리지 않는다.
-        var frame = dialogueRoot.transform.Find("UI_PortraitFrame");
-        if (frame == null) return;
-        var frameRenderer = frame.GetComponent<SpriteRenderer>();
-        if (frameRenderer != null)
-            frameRenderer.sortingOrder = Mathf.Max(frameRenderer.sortingOrder, 10);
     }
 
     private void CreateIdleLocation()
