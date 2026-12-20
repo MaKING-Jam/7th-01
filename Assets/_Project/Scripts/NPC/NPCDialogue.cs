@@ -105,7 +105,7 @@ public class NPCDialogue : MonoBehaviour
             {
                 ChiefTalkCount++;
 
-                GameState.I.ConsumeTime(chiefTimePenalty);
+                GameState.I.DelayForChiefTalk(chiefTimePenalty);
 
                 FinishTalk();
             }

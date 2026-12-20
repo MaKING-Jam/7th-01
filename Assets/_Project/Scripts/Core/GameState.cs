@@ -36,7 +36,10 @@ public class GameState : MonoBehaviour
     public int Suspicion { get; private set; }   // 0~100
 
     /// <summary>의심 증감. 0~100으로 자르고 SuspicionChanged 발생. 100에 처음 닿으면 Caught 발생.</summary>
-    public void AddSuspicion(int v)
+    public void AddSuspicion(int v) => AddSuspicion(v, null);
+
+    // 기존 호출 계약 유지. 의식/검사/토론에서는 어떤 행동 때문에 변했는지 같이 전달.
+    public void AddSuspicion(int v, string reason)
     {
         if (DayRetryInProgress) return;
         int before = Suspicion;
@@ -44,7 +47,12 @@ public class GameState : MonoBehaviour
 
         if (Suspicion == before) return;                         // 안 바뀌었으면 조용히
         GameEvents.RaiseSuspicionChanged(Suspicion);
-        
+        int delta = Suspicion - before;
+        string value = delta > 0 ? $"의심도 +{delta}" : $"의심도 {delta}";
+        GameEvents.RaiseStatusNotice(value,
+            string.IsNullOrEmpty(reason) ? (delta > 0 ? "의심이 높아짐" : "의심이 낮아짐") : reason,
+            delta > 0);
+
         if (Suspicion >= MaxSuspicion && before < MaxSuspicion)  // 100에 '처음' 닿았을 때만
             GameEvents.RaiseCaught();
     }
@@ -217,6 +225,17 @@ public class GameState : MonoBehaviour
     public void ConsumeTime(float sec)
     {
         if (!DayRetryInProgress) TimeLeft = Mathf.Max(0f, TimeLeft - sec);
+    }
+
+    /// <summary>이장님 대화 한 묶음 종료 시 실제로 차감된 시간만 안내한다.</summary>
+    public void DelayForChiefTalk(float seconds)
+    {
+        float before = TimeLeft;
+        ConsumeTime(seconds);
+        float elapsed = before - TimeLeft;
+        if (elapsed > 0f)
+            GameEvents.RaiseStatusNotice($"시간 -{Mathf.Max(1, Mathf.CeilToInt(elapsed - 0.001f))}초",
+                "이장님과 대화로 시간이 지체됨", true);
     }
 
     /// <summary>[계약 외 추가] 이장님 자리 비움 켜고 끄기. DayManager(이장님 스케줄)가 호출.</summary>

@@ -251,7 +251,7 @@ public sealed class MeetingDebate
                     }
 
                     // 정답 단서라도 모순 문장이 아니면 오답이다.
-                    gs.AddSuspicion(20);
+                    gs.AddSuspicion(20, "발언과 맞지 않는 단서를 제시함");
                     yield return WaitUntilFree();
                     yield return Say(DialogueData.getLines("meeting_wrong"));
                     break;
