@@ -594,25 +594,43 @@ public class FinalClapController : MonoBehaviour
 
     private IEnumerator PlayCrack()
     {
-        if (hallRenderer == null ||
-            crackFrames == null ||
-            crackFrames.Length == 0)
+        Debug.Log("[FinalClap] 대청 애니메이션 시작");
+
+        // 현재 대청 오브젝트를 다시 찾음
+        GameObject hall = MapTransitionManager.I != null
+            ? MapTransitionManager.I.CurrentArea
+            : null;
+
+        if (hall != null && hall.name == "ChiefHall")
         {
-            Debug.LogWarning("대청 연출 스프라이트 누락");
+            hallRenderer = hall.GetComponent<SpriteRenderer>();
+        }
+
+        if (hallRenderer == null)
+        {
+            Debug.LogError("대청 SpriteRenderer 연결 실패");
 
             yield break;
         }
 
-        float frameTime = 1f / Mathf.Max(0.01f, crackFps);
+        if (crackFrames == null || crackFrames.Length < 13)
+        {
+            Debug.LogError("Crack Frames 연결 실패");
+
+            yield break;
+        }
+
+        float frameTime = 2f / Mathf.Max(0.01f, crackFps);
 
         for (int i = 0; i < crackFrames.Length; i++)
         {
             if (crackFrames[i] != null)
             {
                 hallRenderer.sprite = crackFrames[i];
+
+                Debug.Log($"[FinalClap] 배경 변경: {crackFrames[i].name}");
             }
 
-            // 촛불이 꺼지는 시점에 효과음 재생
             if (i == 7 || i == 10)
             {
                 AudioManager.I?.Play(Sfx.CandleOut);
@@ -620,6 +638,11 @@ public class FinalClapController : MonoBehaviour
 
             yield return new WaitForSecondsRealtime(frameTime);
         }
+
+        // 마지막 배경을 충분히 보여준 후 컷씬 전환
+        yield return new WaitForSecondsRealtime(1f);
+
+        Debug.Log("[FinalClap] 대청 애니메이션 완료");
     }
 
     private IEnumerator Finish(EndingType ending)
