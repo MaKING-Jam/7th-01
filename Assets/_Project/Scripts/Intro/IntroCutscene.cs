@@ -57,6 +57,13 @@ public sealed class IntroCutscene : MonoBehaviour
         GameEvents.DayStarted -= OnDayStarted;
     }
 
+    // 새 게임은 같은 Play 세션에서도 인트로를 처음부터 시작해야 한다.
+    public static void ResetForNewGame()
+    {
+        skipNextVillage = false;
+        handledVillage = int.MinValue;
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Register()
     {
