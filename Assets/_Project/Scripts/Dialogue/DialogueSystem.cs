@@ -42,6 +42,8 @@ public class DialogueSystem : MonoBehaviour
 
     private bool debatePromptActive;
     private bool debatePromptTyping;
+    private Material debateBaseMaterial;
+    private Material debateBoldMaterial;
     private bool ritualActive;
     private bool instantTyping;
     private bool useOpeningTyping;
@@ -254,6 +256,7 @@ public class DialogueSystem : MonoBehaviour
         GameEvents.VillagerAwakened -= OnVillagerAwakened;
 
         ritualActive = false;
+        RestoreDebateMaterial();
 
         if (IsPlaying)
         {
@@ -267,6 +270,8 @@ public class DialogueSystem : MonoBehaviour
 
     private void OnDestroy()
     {
+        RestoreDebateMaterial();
+        if (debateBoldMaterial != null) Destroy(debateBoldMaterial);
         if (statusRoot != null) Destroy(statusRoot);
         if(I == this)
         {
@@ -327,6 +332,7 @@ public class DialogueSystem : MonoBehaviour
 
         debatePromptActive = false;
         debatePromptTyping = false;
+        RestoreDebateMaterial();
         bodyText.richText = false;
         currentLines = lines;
         useOpeningTyping = openingTyping;
@@ -482,7 +488,8 @@ public class DialogueSystem : MonoBehaviour
         bodyText.color = GameTextPalette.White;
         bodyText.pageToDisplay = 1;
         bodyText.maxVisibleCharacters = int.MaxValue;
-        // 토론 발언에서만 <b> 강조 태그를 해석한다. 일반 대사/단서 설명은 원문 유지.
+        // 반박 가능한 구절의 볼드만 강화. 일반 글자 두께와 단서 설명은 그대로.
+        SetDebateBoldMaterial(richText && content != null && content.Contains("<b>"));
         bodyText.richText = richText;
         bodyText.text = content;
         // 긴 단서 설명도 다음 페이지 없이 대사창 안에 맞춤.
@@ -499,11 +506,44 @@ public class DialogueSystem : MonoBehaviour
             foreach (string fx in line.fx) FxRequested?.Invoke(fx);
     }
 
+    // TMP SDF 셰이더에서 _WeightBold는 <b> 글자에만 적용된다.
+    // 프로젝트의 공용 폰트 재질을 수정하지 않고 대사창에만 임시 복사본을 사용한다.
+    private void SetDebateBoldMaterial(bool useBold)
+    {
+        if (!useBold)
+        {
+            RestoreDebateMaterial();
+            return;
+        }
+        if (bodyText == null) return;
+        var source = bodyText.fontSharedMaterial;
+        if (source == null || source == debateBoldMaterial || !source.HasProperty("_WeightBold")) return;
+
+        if (debateBoldMaterial == null || debateBaseMaterial != source)
+        {
+            if (debateBoldMaterial != null) Destroy(debateBoldMaterial);
+            debateBaseMaterial = source;
+            debateBoldMaterial = new Material(source) { name = "Debate Strong Bold (Runtime)" };
+            debateBoldMaterial.SetFloat("_WeightBold", Mathf.Max(1.5f, source.GetFloat("_WeightBold")));
+        }
+        bodyText.fontSharedMaterial = debateBoldMaterial;
+        bodyText.UpdateMeshPadding();
+    }
+
+    private void RestoreDebateMaterial()
+    {
+        if (bodyText == null || debateBoldMaterial == null || debateBaseMaterial == null) return;
+        if (bodyText.fontSharedMaterial != debateBoldMaterial) return;
+        bodyText.fontSharedMaterial = debateBaseMaterial;
+        bodyText.UpdateMeshPadding();
+    }
+
     public void HideDebatePrompt()
     {
         if (!debatePromptActive) return;
         debatePromptActive = false;
         debatePromptTyping = false;
+        RestoreDebateMaterial();
         bodyText.richText = false;
         if (!IsPlaying && isActiveAndEnabled) ShowIdleHud();
     }
@@ -762,6 +802,7 @@ public class DialogueSystem : MonoBehaviour
     private void ShowIdleHud()
     {
         if (dialogueRoot == null || portrait == null || bodyText == null || nameText == null) return;
+        RestoreDebateMaterial();
         if (!ShowsExplorationHud)
         {
             dialogueRoot.SetActive(false);

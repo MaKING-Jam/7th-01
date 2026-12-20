@@ -188,7 +188,7 @@ public sealed class MeetingDebate
             return text;
         }
 
-        return text.Substring(0, start) + "<b>" + phrase + "</b>" +
+        return text.Substring(0, start) + "<b><size=110%>" + phrase + "</size></b>" +
             text.Substring(start + phrase.Length);
     }
 
