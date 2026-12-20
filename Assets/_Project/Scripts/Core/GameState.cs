@@ -7,6 +7,7 @@
 
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class GameState : MonoBehaviour
 {
@@ -34,6 +35,8 @@ public class GameState : MonoBehaviour
 
     // ── 의심 ───────────────────────────────────────────────
     public int Suspicion { get; private set; }   // 0~100
+    private bool caughtNotified;
+    private float nextCaughtCheck;
 
     /// <summary>의심 증감. 0~100으로 자르고 SuspicionChanged 발생. 100에 처음 닿으면 Caught 발생.</summary>
     public void AddSuspicion(int v) => AddSuspicion(v, null);
@@ -41,28 +44,66 @@ public class GameState : MonoBehaviour
     // 기존 호출 계약 유지. 의식/검사/토론에서는 어떤 행동 때문에 변했는지 같이 전달.
     public void AddSuspicion(int v, string reason)
     {
-        if (DayRetryInProgress) return;
+        if (DayRetryInProgress || Suspicion >= MaxSuspicion) return;
         int before = Suspicion;
         Suspicion = Mathf.Clamp(Suspicion + v, 0, MaxSuspicion);
 
         if (Suspicion == before) return;                         // 안 바뀌었으면 조용히
-        GameEvents.RaiseSuspicionChanged(Suspicion);
-        int delta = Suspicion - before;
-        string value = delta > 0 ? $"의심도 +{delta}" : $"의심도 {delta}";
-        GameEvents.RaiseStatusNotice(value,
-            string.IsNullOrEmpty(reason) ? (delta > 0 ? "의심이 높아짐" : "의심이 낮아짐") : reason,
-            delta > 0);
-
-        if (Suspicion >= MaxSuspicion && before < MaxSuspicion)  // 100에 '처음' 닿았을 때만
-            GameEvents.RaiseCaught();
+        try
+        {
+            GameEvents.RaiseSuspicionChanged(Suspicion);
+            int delta = Suspicion - before;
+            string value = delta > 0 ? $"의심도 +{delta}" : $"의심도 {delta}";
+            GameEvents.RaiseStatusNotice(value,
+                string.IsNullOrEmpty(reason) ? (delta > 0 ? "의심이 높아짐" : "의심이 낮아짐") : reason,
+                delta > 0);
+        }
+        finally
+        {
+            // HUD 또는 다른 이벤트 구독자에 문제가 있어도 100 판정만은 반드시 실행.
+            if (Suspicion >= MaxSuspicion) TryShowGameOver();
+        }
     }
 
-    /// <summary>의심 값 직접 지정 (체크포인트 복귀·디버그용). SuspicionChanged만 발생, Caught는 안 냄.</summary>
+    /// <summary>의심 값 직접 지정 (디버그용). 100이면 일반 플레이와 동일하게 게임오버.</summary>
     public void SetSuspicion(int v)
     {
         if (DayRetryInProgress) return;
         Suspicion = Mathf.Clamp(v, 0, MaxSuspicion);
-        GameEvents.RaiseSuspicionChanged(Suspicion);
+        if (Suspicion < MaxSuspicion)
+        {
+            caughtNotified = false;
+            nextCaughtCheck = 0f;
+        }
+        try { GameEvents.RaiseSuspicionChanged(Suspicion); }
+        finally { if (Suspicion >= MaxSuspicion) TryShowGameOver(); }
+    }
+
+    // 씬에서 UI가 누락돼 이벤트를 놓쳤거나 생성에 실패한 경우 GameState가 다시 검사한다.
+    private void Update()
+    {
+        if (I == this && !DayRetryInProgress && Suspicion >= MaxSuspicion &&
+            Time.unscaledTime >= nextCaughtCheck)
+            TryShowGameOver();
+    }
+
+    private void TryShowGameOver()
+    {
+        if (DayRetryInProgress || Suspicion < MaxSuspicion ||
+            SceneManager.GetActiveScene().name != "Village") return;
+
+        nextCaughtCheck = Time.unscaledTime + 0.5f;
+        try { GameOverController.ShowForCaught(); }
+        finally
+        {
+            // 기존 Caught 이벤트 계약 유지: 같은 사망에서 한 번만 발생.
+            if (!caughtNotified)
+            {
+                caughtNotified = true;
+                Debug.Log($"[GameOver] {Day}일차 의심도 {Suspicion}: Caught 판정.");
+                GameEvents.RaiseCaught();
+            }
+        }
     }
 
     // ── 단서 / 주민 ─────────────────────────────────────────
@@ -112,7 +153,8 @@ public class GameState : MonoBehaviour
     // 게임오버/일차 복귀 중에는 기존 대화·미니게임이 잠금을 해제해도 입력 금지.
     public bool InputLocked
     {
-        get => inputLocked || DayRetryInProgress;
+        // UI가 없는 상황에서도 100에 닿는 즉시 이동·대화·의식 입력을 차단한다.
+        get => inputLocked || DayRetryInProgress || Suspicion >= MaxSuspicion;
         set => inputLocked = value;
     }
 
@@ -173,6 +215,8 @@ public class GameState : MonoBehaviour
         Day = dayStart.Day;
         TimeLeft = dayStart.Seconds;
         Suspicion = dayStart.Suspicion;
+        caughtNotified = false;
+        nextCaughtCheck = 0f;
         ChiefAway = false;
         RitualMissedToday = false;
         clues.Clear(); clues.UnionWith(dayStart.Clues);
@@ -248,6 +292,8 @@ public class GameState : MonoBehaviour
         DayRetryInProgress = false;
         dayStart = null;
         Suspicion = 0;
+        caughtNotified = false;
+        nextCaughtCheck = 0f;
         clues.Clear(); 
         collectedPressHistory.Clear();
         pressClues.Clear(); 

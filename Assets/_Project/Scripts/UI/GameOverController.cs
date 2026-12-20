@@ -17,6 +17,7 @@ public class GameOverController : MonoBehaviour
     [SerializeField] private float fadeSeconds = 0.65f;
     [SerializeField] private float openedEyesSeconds = 2f;
 
+    private bool initialized;
     private bool reloadStarted;
     private bool showing;
     private bool ready;
@@ -43,14 +44,46 @@ public class GameOverController : MonoBehaviour
     private static void EnsureVillageController(Scene scene, LoadSceneMode mode)
     {
         if (scene.name != "Village") return;
+        EnsureAvailable(scene);
+    }
 
+    // GameState의 100 판정에서 직접 호출한다. sceneLoaded나 Caught 구독 누락에 의존하지 않는다.
+    public static void ShowForCaught()
+    {
+        var gs = GameState.I;
+        var scene = SceneManager.GetActiveScene();
+        if (gs == null || gs.DayRetryInProgress || gs.Suspicion < GameState.MaxSuspicion ||
+            scene.name != "Village" || !scene.isLoaded) return;
+        var controller = EnsureAvailable(scene);
+        if (controller != null) controller.OnCaught();
+    }
+
+    private static GameOverController EnsureAvailable(Scene scene)
+    {
         foreach (var existing in FindObjectsOfType<GameOverController>(true))
             if (existing.gameObject.scene == scene && existing.isActiveAndEnabled &&
-                existing.panelGroup != null) return;
+                existing.initialized) return existing;
 
+        // 원본 프리팹은 기존 Prefabs 폴더에 유지. Resources에는 참조 에셋만 둔다.
+        var prefab = GameOverPrefabReference.LoadPrefab();
+        if (prefab != null)
+        {
+            var instance = Instantiate(prefab);
+            instance.name = "[GameOver]";
+            if (instance.scene != scene) SceneManager.MoveGameObjectToScene(instance, scene);
+            var existing = instance.GetComponent<GameOverController>();
+            if (existing != null && existing.isActiveAndEnabled && existing.initialized)
+                return existing;
+
+            Debug.LogWarning("[GameOver] 원본 프리팹 초기화 실패 → 임시 Canvas로 복구.");
+            instance.SetActive(false);
+            Destroy(instance);
+        }
+
+        // 원본 레퍼런스나 프리팹이 끊긴 경우에도 이미지와 재시도 UI를 생성한다.
         var root = new GameObject("[GameOver]", typeof(RectTransform), typeof(Canvas),
             typeof(CanvasScaler), typeof(GraphicRaycaster));
-        SceneManager.MoveGameObjectToScene(root, scene);
+        if (root.scene != scene) SceneManager.MoveGameObjectToScene(root, scene);
         root.SetActive(false);
         root.layer = 5;
         var canvas = root.GetComponent<Canvas>();
@@ -72,6 +105,12 @@ public class GameOverController : MonoBehaviour
         var controller = root.AddComponent<GameOverController>();
         controller.panel = panel.gameObject;
         root.SetActive(true);  // panel 연결을 마친 뒤 Awake/OnEnable 실행
+        if (controller.initialized && controller.isActiveAndEnabled) return controller;
+
+        root.SetActive(false);
+        Destroy(root);
+        Debug.LogError("[GameOver] 게임오버 UI 초기화 실패.");
+        return null;
     }
 
     private void Awake()
@@ -85,6 +124,8 @@ public class GameOverController : MonoBehaviour
 
         PrepareArtwork();
         panel.SetActive(false);
+        initialized = panelGroup != null && artwork != null && background != null &&
+            caughtText != null && retryButton != null && black != null;
     }
 
     private void OnEnable()
@@ -145,6 +186,7 @@ public class GameOverController : MonoBehaviour
         var canvas = GetComponentInParent<Canvas>();
         if (canvas != null)
         {
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.overrideSorting = true;
             canvas.sortingOrder = 32000;
         }
@@ -218,12 +260,11 @@ public class GameOverController : MonoBehaviour
 
     private void OnCaught()
     {
-        if (showing || panelGroup == null || GameState.I == null || GameState.I.DayRetryInProgress) return;
+        if (showing || !initialized || GameState.I == null || GameState.I.DayRetryInProgress ||
+            GameState.I.Suspicion < GameState.MaxSuspicion) return;
         state = GameState.I;
-        showing = true;
         ready = false;
         reloadStarted = false;
-        state.BeginDayRetry();
 
         artwork.SetActive(true);
         background.sprite = closedEyes != null ? closedEyes : openedEyes;
@@ -235,6 +276,10 @@ public class GameOverController : MonoBehaviour
         black.color = Color.clear;
         panelGroup.alpha = 0f;
         panel.SetActive(true);
+        // UI 활성화가 끝난 뒤에만 재시도 상태를 켠다. 초기화 오류가 입력 잠금만 남기지 않게.
+        showing = true;
+        state.BeginDayRetry();
+        Debug.Log($"[GameOver] {state.Day}일차 의심도 {state.Suspicion}: 게임오버 화면 표시.");
         StartCoroutine(ShowCaught());
     }
 

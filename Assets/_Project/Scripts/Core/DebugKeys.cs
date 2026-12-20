@@ -4,7 +4,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Ctrl+Shift+2 설득 단서 5개(에디터/개발 빌드 전용), Shift+3 마지막 박수, Shift+4 의심 0,
+/// Ctrl+Shift+2 설득 단서 5개, Ctrl+Shift+F9 게임오버(에디터/개발 빌드 전용), Shift+3 마지막 박수, Shift+4 의심 0,
 /// Shift+8 이름 있는 주민 다음 1명 깨우기(정→최→박→한), Shift+9 삼박 마무리.
 /// 단서 강제 지급은 출시용 빌드에서만 비활성화. 다른 시연 키는 그대로 유지.
 /// </summary>
@@ -36,6 +36,13 @@ public class DebugKeys : MonoBehaviour
         {
             foreach (var id in PersuadeClues) GameState.I.AddClue(id);
             Debug.Log("[Debug] Ctrl+Shift+2 설득 단서 5개 강제 지급 (테스트 전용)");
+        }
+        // 게임오버 화면 및 당일 재시작 전체 경로를 확인하는 개발 빌드 전용 키.
+        if (control && Input.GetKeyDown(KeyCode.F9) &&
+            UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Village" &&
+            GameState.I.Day > 0)
+        {
+            GameState.I.AddSuspicion(GameState.MaxSuspicion, "게임오버 검증");
         }
 #endif
         if (Input.GetKeyDown(KeyCode.Alpha3))
