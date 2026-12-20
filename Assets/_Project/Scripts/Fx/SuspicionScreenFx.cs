@@ -19,15 +19,15 @@ public class SuspicionScreenFx : MonoBehaviour
     [SerializeField] float dangerSaturation = -55f;
 
     [Header("가장자리 비네트")]
-    [SerializeField] Color vignetteColor = new Color32(216, 72, 60, 255);
-    [SerializeField, Range(0f, 1f)] float redEdgeMax = 0.38f;
-    [SerializeField, Range(0f, 1f)] float darkEdgeMax = 0.32f;
+    [SerializeField] Color vignetteColor = new Color32(120, 30, 26, 255); // RD2, 검붉은 팔레트
+    [SerializeField, Range(0f, 1f)] float redEdgeMax = 0.27f;
+    [SerializeField, Range(0f, 1f)] float darkEdgeMax = 0.25f;
     [SerializeField, Range(0.1f, 0.9f)] float vignetteSmoothness = 0.5f;
 
-    [Header("70 이상 RGB / 90 이상 왜곡")]
-    [SerializeField, Range(0f, 1f)] float rgbMax = 0.24f;
-    [SerializeField, Range(0f, 0.2f)] float distortionMax = 0.08f;
-    [SerializeField] float burstSeconds = 1f;
+    [Header("70~99 RGB / 어지러움 (점진 강화)")]
+    [SerializeField, Range(0f, 1f)] float rgbMax = 0.63f;
+    [SerializeField, Range(0f, 0.6f)] float distortionMax = 0.36f;
+    [SerializeField, Range(0f, 8f)] float swayMaxPixels = 4f;
 
     [Header("테스트용")]
     [Tooltip("0 이상이면 GameState 대신 이 값을 의심 수치로 씀. 평소엔 -1")]
@@ -65,9 +65,8 @@ public class SuspicionScreenFx : MonoBehaviour
     float dangerWeight;
     float redWeight;
     float darkWeight;
-    int previousSuspicion = -1;
-    float burstStart = -1000f;
-    float nextBurstTime;
+    float motionWeight;
+    float motionPhase;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void AutoCreate()
@@ -90,6 +89,8 @@ public class SuspicionScreenFx : MonoBehaviour
         rgb.intensity.Override(0f);
         distortion = runtimeProfile.Add<LensDistortion>(false);
         distortion.intensity.Override(0f);
+        distortion.scale.Override(1f);
+        distortion.center.Override(new Vector2(0.5f, 0.5f));
 
         var volume = gameObject.AddComponent<Volume>();
         volume.isGlobal = true;
@@ -158,6 +159,7 @@ public class SuspicionScreenFx : MonoBehaviour
     void OnDestroy()
     {
         if (inst == this) inst = null;
+        ScreenFx.SetSuspicionSway(Vector2.zero);
         if (overlayRoot != null) Destroy(overlayRoot);
         if (edgeTexture != null) Destroy(edgeTexture);
         if (runtimeProfile != null) Destroy(runtimeProfile);
@@ -196,16 +198,15 @@ public class SuspicionScreenFx : MonoBehaviour
 
         pulseLeft = Mathf.Max(0f, pulseLeft - dt);
         float pulse = Mathf.Clamp01(pulseLeft / 0.5f);
-        ApplyOverlay(redVignette, vignetteColor, Mathf.Max(redEdgeMax * redWeight, 0.28f * pulse));
-        ApplyOverlay(darkVignette, Color.black, Mathf.Max(darkEdgeMax * darkWeight, 0.13f * pulse));
+        ApplyOverlay(redVignette, vignetteColor, Mathf.Max(redEdgeMax * redWeight, 0.20f * pulse));
+        ApplyOverlay(darkVignette, Color.black, Mathf.Max(darkEdgeMax * darkWeight, 0.10f * pulse));
 
-        UpdateMotionEffects(s, Time.unscaledTime);
-        previousSuspicion = s;
+        UpdateMotionEffects(s, dt);
     }
 
-    void UpdateMotionEffects(int suspicion, float now)
+    void UpdateMotionEffects(int suspicion, float dt)
     {
-        // 100에선 게임오버가 우선. 70 미만에는 RGB/왜곡을 전혀 적용하지 않는다.
+        // 70부터 약하게 지속되며 99까지 점진적으로 강화. 100에서는 게임오버가 우선.
         if (suspicion < 70 || suspicion >= 100)
         {
             ClearMotionEffects();
@@ -213,41 +214,41 @@ public class SuspicionScreenFx : MonoBehaviour
         }
 
         float severity = Mathf.InverseLerp(70f, 99f, suspicion);
-        // 위험도 진입·상승 시, 또는 4~6초 간격으로 짧은 펄스. 연속 점멸을 만들지 않는다.
-        bool justRose = suspicion > previousSuspicion && now - burstStart >= 2f;
-        if (now >= nextBurstTime || justRose)
-        {
-            burstStart = now;
-            nextBurstTime = now + Mathf.Lerp(6f, 4f, severity);
-        }
+        float targetWeight = Mathf.Lerp(0.24f, 1f, severity);
+        motionWeight = Mathf.MoveTowards(motionWeight, targetWeight, dt / 0.65f);
 
-        float age = now - burstStart;
-        float length = Mathf.Clamp(burstSeconds, 0.2f, 1.5f);
-        float pulse = age >= 0f && age < length ? Mathf.Sin(Mathf.PI * age / length) : 0f;
-        rgb.intensity.value = Mathf.Lerp(rgbMax * 0.55f, rgbMax, severity) * pulse;
+        // 천천히 강약이 반복되는 연속 효과. 이전처럼 대부분의 시간에 완전히 꺼지지 않는다.
+        // 위상은 적분해서 의심도가 올라갈 때에도 갑자기 화면이 튀지 않게 한다.
+        motionPhase = Mathf.Repeat(motionPhase + dt * Mathf.Lerp(1.8f, 2.9f, severity), Mathf.PI * 2f);
+        float wave = 0.70f + 0.30f * (0.5f + 0.5f * Mathf.Sin(motionPhase));
+        float strength = motionWeight * wave;
 
-        // 위험 최고 구간에서만 미세한 어지러움. 카메라/캐릭터 위치, 이동 및 입력은 변경하지 않는다.
-        if (suspicion >= 90)
-        {
-            float warp = Mathf.Lerp(distortionMax * 0.45f, distortionMax,
-                Mathf.InverseLerp(90f, 99f, suspicion));
-            distortion.intensity.value = -warp * pulse * (0.85f + 0.15f * Mathf.Sin(age * 2f * Mathf.PI));
-        }
-        else distortion.intensity.value = 0f;
+        rgb.intensity.value = rgbMax * strength;
+        distortion.intensity.value = -distortionMax * strength;
+        distortion.scale.value = 1f + 0.025f * strength;
+        distortion.center.value = new Vector2(
+            0.5f + Mathf.Sin(motionPhase) * 0.045f * motionWeight,
+            0.5f + Mathf.Cos(motionPhase) * 0.025f * motionWeight);
+
+        // 렌즈 효과가 작은 도트에서도 체감되도록 느린 픽셀 단위 시야 흔들림을 함께 합성.
+        // ScreenFx 렌더링 콜백에서만 움직이고 즉시 원위치시키므로 캐릭터/입력/충돌 판정은 유지.
+        float sway = swayMaxPixels * motionWeight;
+        ScreenFx.SetSuspicionSway(new Vector2(Mathf.Sin(motionPhase), Mathf.Cos(motionPhase) * 0.55f) * sway);
     }
 
     void ClearMotionEffects()
     {
         rgb.intensity.value = 0f;
         distortion.intensity.value = 0f;
-        nextBurstTime = 0f;
-        burstStart = -1000f;
+        distortion.scale.value = 1f;
+        distortion.center.value = new Vector2(0.5f, 0.5f);
+        motionWeight = motionPhase = 0f;
+        ScreenFx.SetSuspicionSway(Vector2.zero);
     }
 
     void ResetEffects()
     {
         uneasyWeight = dangerWeight = redWeight = darkWeight = pulseLeft = 0f;
-        previousSuspicion = -1;
         color.saturation.value = 0f;
         ApplyOverlay(redVignette, vignetteColor, 0f);
         ApplyOverlay(darkVignette, Color.black, 0f);

@@ -25,6 +25,7 @@ public class ScreenFx : MonoBehaviour
 
     // 흔들림
     Vector3 offset;          // 지금 프레임에 줄 흔들림
+    Vector3 suspicionSway;   // 의심 70+의 저주파 시야 흔들림 (기존 박수/대사 흔들림과 별개)
     Vector3 applied;         // 실제로 카메라에 더해 둔 값 (그리기 끝나면 빼려고 기억)
     Camera appliedCam;
     Coroutine shakeRoutine;
@@ -81,6 +82,14 @@ public class ScreenFx : MonoBehaviour
         var fx = Inst;
         if (fx.shakeRoutine != null) fx.StopCoroutine(fx.shakeRoutine);
         fx.shakeRoutine = fx.StartCoroutine(fx.ShakeRoutine(px, duration));
+    }
+
+    /// <summary>의심도용 시야 흔들림 (단위: 원본 도트 픽셀). 기존 카메라 셰이크를 덮어쓰지 않는다.</summary>
+    public static void SetSuspicionSway(Vector2 pixels)
+    {
+        var pixelOffset = new Vector3(Mathf.Round(pixels.x), Mathf.Round(pixels.y), 0f);
+        if (inst == null && pixelOffset == Vector3.zero) return;
+        Inst.suspicionSway = pixelOffset * PixelSize;
     }
 
     IEnumerator ShakeRoutine(int px, float duration)
@@ -397,12 +406,14 @@ public class ScreenFx : MonoBehaviour
         RenderPipelineManager.beginCameraRendering -= OnBegin;
         RenderPipelineManager.endCameraRendering -= OnEnd;
         SceneManager.sceneLoaded -= OnSceneLoaded;
+        suspicionSway = Vector3.zero;
         ClearZoom();
     }
 
     void OnSceneLoaded(Scene s, LoadSceneMode mode)
     {
         // 새 씬은 밝게, 확대 없이 시작 (카메라도 새것이라 확대 기록은 버림)
+        suspicionSway = Vector3.zero;
         if (fadeRoutine != null) { StopCoroutine(fadeRoutine); fadeRoutine = null; }
         if (fadeImage != null) SetFadeAlpha(0f);
         if (dimRoutine != null) { StopCoroutine(dimRoutine); dimRoutine = null; }
@@ -414,7 +425,7 @@ public class ScreenFx : MonoBehaviour
     {
         // 확대 위치는 이미 LateUpdate에서 적용했다. 렌더링 콜백은 흔들림만 담당한다.
         if (cam != Camera.main) return;
-        Vector3 renderOffset = offset;
+        Vector3 renderOffset = offset + suspicionSway;
         if (renderOffset == Vector3.zero) return;
         cam.transform.position += renderOffset;
         applied = renderOffset;
