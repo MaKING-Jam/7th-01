@@ -501,6 +501,7 @@ public sealed class IntroCutscene : MonoBehaviour
         }
 
         // 원본 대본은 보존하고, 실제 대사에 포함된 연출 지시만 화면에서 제외한다.
+        bool replyCue = cut == 0 && (line.text ?? "").Contains("(답장을 보낸다)");
         line = OpeningDisplayLine(line);
         if (string.IsNullOrEmpty(line.text)) yield break;
         dialogue.gameObject.SetActive(true);
@@ -558,7 +559,7 @@ public sealed class IntroCutscene : MonoBehaviour
 
         // 답장 지문은 화면에 쓰지 않고 대사를 다 읽은 뒤 짧은 입력음으로 표현.
         // 다음 항구 컷은 기존과 동일하게 이어진다.
-        if (cut == 0 && index == 6)
+        if (replyCue)
         {
             dialogue.gameObject.SetActive(false);
             AudioManager.I?.Play(Sfx.Select, 0.6f);
@@ -597,7 +598,7 @@ public sealed class IntroCutscene : MonoBehaviour
         ResetPictureMotion();
 
         // 원룸·항구·암전 도입은 기존 그림/환경음 자체가 연출이다.
-        if (cut == 0 && index == 2)
+        if (cut == 0 && (line.text ?? "").Contains("휴대폰 진동"))
         {
             AudioManager.I?.Play(Sfx.PhoneNotify);
             yield return new WaitForSecondsRealtime(0.85f);
