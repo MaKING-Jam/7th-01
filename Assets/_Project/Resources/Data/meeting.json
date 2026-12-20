@@ -24,11 +24,27 @@
    "contradiction_phrase": "여기서 나고 자랐어요",
    "answer": "missing_list",
    "press": {
+    "0": [
+     {
+      "speaker": "정 씨",
+      "portrait": "jeong",
+      "text": "7년 동안 같은 자리에서 장사했어요. 동네 분들도 다 아세요.",
+      "type": "line"
+     }
+    ],
     "1": [
      {
       "speaker": "정 씨",
       "portrait": "jeong",
       "text": "그럼요, 다들… 그렇게 알고 있어요. (눈을 피한다)",
+      "type": "line"
+     }
+    ],
+    "2": [
+     {
+      "speaker": "정 씨",
+      "portrait": "jeong",
+      "text": "낯선 얼굴은 아무래도 금방 알아보게 되죠.",
       "type": "line"
      }
     ]
@@ -37,7 +53,7 @@
     {
      "speaker": "정 씨",
      "portrait": "jeong",
-     "text": "…그게 다예요.",
+     "text": "더 말씀드릴 건 없는 것 같아요.",
      "type": "line"
     }
    ],
@@ -123,11 +139,27 @@
    "contradiction_phrase": "아무도 우물가에 안 갔어",
    "answer": "wet_shoes",
    "press": {
+    "0": [
+     {
+      "speaker": "최 씨",
+      "portrait": "choi",
+      "text": "해가 지면 할 일도 없잖아. 일찍 자는 게 편해.",
+      "type": "line"
+     }
+    ],
     "1": [
      {
       "speaker": "최 씨",
       "portrait": "choi",
       "text": "아무도라고 했잖아. 왜 자꾸 물어.",
+      "type": "line"
+     }
+    ],
+    "2": [
+     {
+      "speaker": "최 씨",
+      "portrait": "choi",
+      "text": "이장님이 정하신 규칙이야. 괜히 가까이 가지 마.",
       "type": "line"
      }
     ]
@@ -136,7 +168,7 @@
     {
      "speaker": "최 씨",
      "portrait": "choi",
-     "text": "…그게 다예요.",
+     "text": "뭘 더 듣고 싶은 거야?",
      "type": "line"
     }
    ],
@@ -228,6 +260,22 @@
    "contradiction_phrase": "사라진 사람은 없어요",
    "answer": "ledger",
    "press": {
+    "0": [
+     {
+      "speaker": "박 씨",
+      "portrait": "park",
+      "text": "이장님 덕분에 다들 무사히 지내고 있는 거예요.",
+      "type": "line"
+     }
+    ],
+    "1": [
+     {
+      "speaker": "박 씨",
+      "portrait": "park",
+      "text": "제가 본 적은 없어요. 그런 소문은 믿지 마세요.",
+      "type": "line"
+     }
+    ],
     "2": [
      {
       "speaker": "박 씨",
@@ -241,7 +289,7 @@
     {
      "speaker": "박 씨",
      "portrait": "park",
-     "text": "…그게 다예요.",
+     "text": "그런 건 의심할 필요 없어요.",
      "type": "line"
     }
    ],
@@ -333,6 +381,22 @@
    "contradiction_phrase": "이 마을에서 태어났어요",
    "answer": "diary",
    "press": {
+    "0": [
+     {
+      "speaker": "한 씨",
+      "portrait": "han",
+      "text": "창고 밖 일은 잘 몰라요. 저는 문을 지킬 뿐이니까요.",
+      "type": "line"
+     }
+    ],
+    "1": [
+     {
+      "speaker": "한 씨",
+      "portrait": "han",
+      "text": "그렇게 알고 있어요. 어릴 때 일은… 잘 기억나지 않지만.",
+      "type": "line"
+     }
+    ],
     "2": [
      {
       "speaker": "한 씨",
@@ -346,7 +410,7 @@
     {
      "speaker": "한 씨",
      "portrait": "han",
-     "text": "…그게 다예요.",
+     "text": "저한테 물어도 모르겠어요.",
      "type": "line"
     }
    ],
@@ -432,6 +496,22 @@
    "contradiction_phrase": "모두가 죽는다",
    "answer": "ritual_order",
    "press": {
+    "0": [
+     {
+      "speaker": "이장님",
+      "portrait": "chief",
+      "text": "이야기가 길어지는군. 이제 본론으로 돌아가지.",
+      "type": "line"
+     }
+    ],
+    "1": [
+     {
+      "speaker": "이장님",
+      "portrait": "chief",
+      "text": "오랫동안 이어 온 규칙이다. 어찌 함부로 의심하느냐.",
+      "type": "line"
+     }
+    ],
     "2": [
      {
       "speaker": "이장님",
@@ -445,7 +525,7 @@
     {
      "speaker": "이장님",
      "portrait": "chief",
-     "text": "…허허.",
+     "text": "허허, 그것이 무슨 의미가 있겠느냐.",
      "type": "line"
     }
    ],

@@ -31,6 +31,7 @@ public class DialogueSystem : MonoBehaviour
     [SerializeField] private float typingSpeed = 32f;
 
     public bool IsPlaying { get; private set; }
+    public TMP_FontAsset BodyFont => bodyText != null ? bodyText.font : null;
     public bool ZConsumedThisFrame => lastZFrame == Time.frameCount;
 
     public event Action<string> FxRequested;
@@ -710,7 +711,8 @@ public class DialogueSystem : MonoBehaviour
         statusText.overflowMode = TextOverflowModes.Ellipsis;
         statusText.richText = true;
         statusText.color = GameTextPalette.White;
-        statusText.alignment = TextAlignmentOptions.TopLeft;
+        // 수치와 이유는 같은 줄에 두고 글자의 실제 높이 기준으로 패널 세로 중앙에 정렬.
+        statusText.alignment = TextAlignmentOptions.MidlineLeft;
         statusText.lineSpacing = 2f;
         statusText.raycastTarget = false;
         panelObject.SetActive(false);

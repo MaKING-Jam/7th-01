@@ -307,7 +307,9 @@ public class DayMeetingController : MonoBehaviour
             {
                 var debate = new MeetingDebate(meetingChief);
                 yield return debate.Run();
-                if (!debate.Completed) yield break;
+                // 100 게임오버가 발생했다면 마지막 박수/엔딩으로 진행하지 않는다.
+                if (!debate.Completed || GameState.I.DayRetryInProgress ||
+                    GameState.I.Suspicion >= GameState.MaxSuspicion) yield break;
 
                 FinalClapController.StartFinal();
                 while (FinalClapController.I != null && FinalClapController.I.IsRunning)
@@ -316,7 +318,7 @@ public class DayMeetingController : MonoBehaviour
             }
 
             // 5. 제물 지목
-            if (GameState.I.Suspicion >= sacrificeThreshold)
+            if (day < 3 && GameState.I.Suspicion >= sacrificeThreshold)
             {
                 yield return Say(
                     "day_meeting_sacrifice_player"
@@ -402,7 +404,10 @@ public class DayMeetingController : MonoBehaviour
         }
         finally
         {
-            if (meetingActors != null)
+            // 게임오버 화면이 페이드되는 동안 대청의 배우들이 먼저 사라지지 않게 유지.
+            bool caught = GameState.I != null && (GameState.I.DayRetryInProgress ||
+                GameState.I.Suspicion >= GameState.MaxSuspicion);
+            if (meetingActors != null && !caught)
             {
                 meetingActors.SetActive(false);
             }

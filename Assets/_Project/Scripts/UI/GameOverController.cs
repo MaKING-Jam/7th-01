@@ -31,6 +31,49 @@ public class GameOverController : MonoBehaviour
     private Sprite openedEyes;
     private GameState state;
 
+    // Village를 합치는 과정에서 GameOver 프리팹 배치가 빠져도 동일한 게임오버를 보장한다.
+    // 기존 정상 프리팹이 있으면 그대로 사용하고, 없을 때만 런타임 Canvas를 생성한다.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void RegisterSceneFallback()
+    {
+        SceneManager.sceneLoaded -= EnsureVillageController;
+        SceneManager.sceneLoaded += EnsureVillageController;
+    }
+
+    private static void EnsureVillageController(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.name != "Village") return;
+
+        foreach (var existing in FindObjectsOfType<GameOverController>(true))
+            if (existing.gameObject.scene == scene && existing.isActiveAndEnabled &&
+                existing.panelGroup != null) return;
+
+        var root = new GameObject("[GameOver]", typeof(RectTransform), typeof(Canvas),
+            typeof(CanvasScaler), typeof(GraphicRaycaster));
+        SceneManager.MoveGameObjectToScene(root, scene);
+        root.SetActive(false);
+        root.layer = 5;
+        var canvas = root.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        var scaler = root.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(480f, 270f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+
+        var panel = CreateRect("GameOverPanel", root.transform);
+        var font = DialogueSystem.I != null ? DialogueSystem.I.BodyFont : null;
+        // PrepareArtwork에서 프리팹의 라벨처럼 재사용 (그림 누락 시 제목 대체 + 다시 하기).
+        foreach (string name in new[] { "FallbackTitle", "RetryLabel" })
+        {
+            var label = CreateRect(name, panel).gameObject.AddComponent<TextMeshProUGUI>();
+            if (font != null) label.font = font;
+        }
+
+        var controller = root.AddComponent<GameOverController>();
+        controller.panel = panel.gameObject;
+        root.SetActive(true);  // panel 연결을 마친 뒤 Awake/OnEnable 실행
+    }
+
     private void Awake()
     {
         if (panel == null)
@@ -175,7 +218,7 @@ public class GameOverController : MonoBehaviour
 
     private void OnCaught()
     {
-        if (showing || panelGroup == null || GameState.I == null) return;
+        if (showing || panelGroup == null || GameState.I == null || GameState.I.DayRetryInProgress) return;
         state = GameState.I;
         showing = true;
         ready = false;
@@ -204,6 +247,13 @@ public class GameOverController : MonoBehaviour
 
     private void Update()
     {
+        // Caught 이벤트가 구독 전 발생했거나 의심도가 직접 100으로 설정됐어도
+        // 게임오버를 놓치지 않도록 현재 값도 검사한다.
+        var current = GameState.I;
+        if (!showing && current != null && !current.DayRetryInProgress &&
+            current.Suspicion >= GameState.MaxSuspicion)
+            OnCaught();
+
         if (!ready) return;
         if (Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.Return) ||
             Input.GetKeyDown(KeyCode.KeypadEnter))
