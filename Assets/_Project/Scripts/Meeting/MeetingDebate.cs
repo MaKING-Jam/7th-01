@@ -216,10 +216,8 @@ public sealed class MeetingDebate
             var line = StatementLine(statement, index);
             bool firstRead = !heard[index];
             heard[index] = true;
-            bool hasAnswer = AvailableEvidence(gs).Any(c => c.id == statement.answer);
-            // 정답 단서를 못 얻었어도 모든 발언을 듣고 진행할 수 있다.
-            // 마지막 이장님 발언은 반박하지 않고도 마지막 박수로 갈 수 있다.
-            bool canSkip = heard.All(v => v) && (!hasAnswer || statement.id == "chief");
+            // 모든 발언을 확인하면 정답 단서 보유 여부와 관계없이 설득/반박을 포기할 수 있다.
+            bool canSkip = heard.All(v => v);
             string nextHint = statement.id == "chief" ? "E 마지막 박수로 (반박 생략)" : "E 다음 주민(설득 포기)";
             string hint = $"발언 {index + 1}/{statement.lines.Length}   ← → 발언 선택   Z 추궁   X 단서 제시" +
                 (canSkip ? "\n" + nextHint : "");

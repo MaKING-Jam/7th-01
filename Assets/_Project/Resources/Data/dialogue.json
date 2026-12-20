@@ -900,7 +900,13 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "이장님이 다른 사람을 볼 때 Space를 눌러 취재 단서를 숨기세요.",
+   "text": "이장님이 다른 사람을 볼 때 Space를 꾹 눌러 취재 단서를 숨기세요.",
+   "type": "system"
+  },
+  {
+   "speaker": "",
+   "portrait": null,
+   "text": "이장님이 손을 올리면 곧 당신 쪽을 바라봅니다. 미리 Space에서 손을 떼세요.",
    "type": "system"
   }
  ],
