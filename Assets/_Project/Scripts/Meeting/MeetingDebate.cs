@@ -135,11 +135,22 @@ public sealed class MeetingDebate
         }
     }
 
+    private static bool CanPresent(GameState state, ClueInfo clue)
+    {
+        // 실제 소지 중인 설득 단서만 허용. 취재 단서/전체 데이터 목록/획득 이력은 제외.
+        return state != null && clue != null && !string.IsNullOrEmpty(clue.id) &&
+            (clue.type == "persuade" || clue.type == "both") && state.Clues.Contains(clue.id);
+    }
+
     private static List<ClueInfo> AvailableEvidence(GameState state)
     {
+        if (state == null) return new List<ClueInfo>();
+
+        // 인벤토리와 같은 원본 정렬 순서. 단서 수는 데이터 전체 5개가 아니라 보유한 것만 센다.
         return ClueData.GetAll()
-            .Where(c => c != null && (c.type == "persuade" || c.type == "both") &&
-                state.Clues.Contains(c.id))
+            .Where(c => CanPresent(state, c))
+            .GroupBy(c => c.id, StringComparer.Ordinal)
+            .Select(group => group.First())
             .ToList();
     }
 
@@ -202,8 +213,9 @@ public sealed class MeetingDebate
             // 정답 단서를 못 얻었어도 모든 발언을 듣고 진행할 수 있다.
             // 마지막 이장님 발언은 반박하지 않고도 마지막 박수로 갈 수 있다.
             bool canSkip = heard.All(v => v) && (!hasAnswer || statement.id == "chief");
-            string hint = $"발언 {index + 1}/{statement.lines.Length}   ← → 이동   Z 추궁   X 단서 제시" +
-                (canSkip ? "\nE 넘기기" : "");
+            string nextHint = statement.id == "chief" ? "E 마지막 박수로 (반박 생략)" : "E 다음 주민 (미설득)";
+            string hint = $"발언 {index + 1}/{statement.lines.Length}   ← → 발언 선택   Z 추궁   X 단서 제시" +
+                (canSkip ? "\n" + nextHint : "");
 
             AcquirePrompt();
             string statementText = EmphasizeContradiction(statement, index, line.text);
@@ -242,7 +254,7 @@ public sealed class MeetingDebate
                     yield return SelectEvidence(line, clue => selected = clue);
                     ReleasePrompt();
 
-                    if (selected == null) break; // 취소, 보유 단서 없음
+                    if (!CanPresent(gs, selected)) break; // 취소, 보유 단서 없음/더 이상 소지하지 않음
                     if (index == statement.contradiction && selected.id == statement.answer)
                     {
                         yield return Say(statement.rebuttal);
@@ -266,12 +278,16 @@ public sealed class MeetingDebate
     private IEnumerator SelectEvidence(DialogueLine speaker, Action<ClueInfo> onSelected)
     {
         var choices = AvailableEvidence(gs);
+        Debug.Log($"[Debate] 보유 설득 단서 {choices.Count}개: {string.Join(", ", choices.Select(c => c.id))}");
         int index = 0;
         while (true)
         {
+            // 표시와 실제 제출 모두 현재 소유 여부를 다시 확인한다.
+            choices = AvailableEvidence(gs);
+            index = choices.Count > 0 ? Mathf.Clamp(index, 0, choices.Count - 1) : 0;
             string content = choices.Count == 0
-                ? "제시할 수 있는 설득 단서가 없습니다.\nZ 돌아가기"
-                : $"단서 {index + 1}/{choices.Count}  {choices[index].name}\n{choices[index].desc}\n← → 선택   X 제시   Z 취소";
+                ? "보유 설득 단서 0개\n제시할 수 있는 단서가 없습니다.\nZ 돌아가기"
+                : $"보유 단서 {index + 1}/{choices.Count}  {choices[index].name}\n{choices[index].desc}\n← → 선택   X 제시   Z 취소";
             Sprite icon = choices.Count > 0 ? ClueInventoryUI.I?.GetClueIcon(choices[index]) : null;
             dialogue.ShowDebatePrompt(speaker, "단서", content, false, false, icon);
             yield return null;
@@ -290,7 +306,7 @@ public sealed class MeetingDebate
                 }
                 if (Input.GetKeyDown(KeyCode.X))
                 {
-                    onSelected(choices[index]);
+                    onSelected(CanPresent(gs, choices[index]) ? choices[index] : null);
                     yield break;
                 }
                 if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.UpArrow))
