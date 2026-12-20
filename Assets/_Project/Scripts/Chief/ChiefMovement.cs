@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -15,6 +16,8 @@ public sealed class ChiefMovement : MonoBehaviour
     private const int HouseTalkGroups = 3;
     private const float HouseTalkPenaltySeconds = 15f;
     private const float PostEjectionStaySeconds = 3f;
+    private const float HouseEntrySeconds = 0.7f;
+    private const float HouseTalkDistance = 1.25f;
 
     [Header("맵 루트 기준 월드 단위 오프셋 (맵 이동과 함께 보정)")]
     [SerializeField] private Vector2 homeOffset = new Vector2(0f, 2f);
@@ -48,6 +51,9 @@ public sealed class ChiefMovement : MonoBehaviour
 
     private GameObject outsideArea;
     private GameObject homeArea;
+    private GameObject homeRoom; // 집 안에서 이장님이 실제로 서 있는 맵
+    private readonly Dictionary<GameObject, Transform> houseEntries = new Dictionary<GameObject, Transform>();
+    private float houseEntryRemaining;
     private Rigidbody2D body;
     private BoxCollider2D solidCollider;
     private SpriteRenderer spriteRenderer;
@@ -148,6 +154,10 @@ public sealed class ChiefMovement : MonoBehaviour
             }
         }
 
+        // 대청과 바깥에서 각 방으로 통하는 기존 문 스폰을 재사용한다.
+        RegisterHouseEntries(outsideArea);
+        RegisterHouseEntries(homeArea);
+
         // 기존 원본은 발 중앙 피벗. 실제 임포트된 pivot 값에 맞춰 발 충돌체를 보정한다.
         float feetY = -downFrames[0].pivot.y / downFrames[0].pixelsPerUnit;
         solidCollider.offset = new Vector2(0f, feetY + 0.2f);
@@ -213,6 +223,8 @@ public sealed class ChiefMovement : MonoBehaviour
 
         if (phase == Phase.GoingOut || phase == Phase.Returning)
             MoveToWaypoint();
+        else if (phase == Phase.Home)
+            FollowPlayerIntoHouseRoom();
     }
 
     private void Update()
@@ -225,10 +237,11 @@ public sealed class ChiefMovement : MonoBehaviour
 
         // 입장 트리거만 감시하면 플레이어가 먼저 들어와 탐색 중일 때
         // 이장님이 돌아오는 경우를 놓친다. 실제 재실 상태를 두 방향 모두 확인한다.
-        // ChiefAway가 60초에 false가 되어도, 이동을 끝낸 Phase.Home일 때만 시작한다.
+        // 귀가가 끝나도 같은 방에 이장님 모습이 나타나고 입장 연출이 끝나기 전에는 대화하지 않는다.
         if (!BothInChiefHouse())
         {
-            if (houseTalkCompleted != 0 || houseTalkPlaying || houseEjectPending)
+            if ((phase != Phase.Home || PlayerHouseArea() == null) &&
+                (houseTalkCompleted != 0 || houseTalkPlaying || houseEjectPending))
                 ResetHouseEncounter();
             return;
         }
@@ -249,15 +262,149 @@ public sealed class ChiefMovement : MonoBehaviour
         TryStartHouseTalk(gs, dialogue);
     }
 
+    private bool IsChiefHouseArea(GameObject area)
+    {
+        return area != null && (area == homeArea || area.name == "ChiefStudy" ||
+            area.name == "ChiefBackRoom" || area.name == "ChiefPhoneRoom");
+    }
+
+    private GameObject PlayerHouseArea()
+    {
+        var map = MapTransitionManager.I;
+        var area = map != null ? map.CurrentArea : null;
+        return IsChiefHouseArea(area) && area.activeInHierarchy ? area : null;
+    }
+
+    private void RegisterHouseEntries(GameObject sourceArea)
+    {
+        foreach (var door in sourceArea.GetComponentsInChildren<MapTransitionPoint>(true))
+        {
+            var room = door.DestinationArea;
+            if (IsChiefHouseArea(room) && door.HasSpawnPoint && !houseEntries.ContainsKey(room))
+                houseEntries.Add(room, door.SpawnPoint);
+        }
+    }
+
     private bool BothInChiefHouse()
     {
-        if (phase != Phase.Home || MapTransitionManager.I == null) return false;
+        var area = PlayerHouseArea();
+        return phase == Phase.Home && area != null && homeRoom == area &&
+            houseEntryRemaining <= 0f && spriteRenderer.enabled && AreaVisible(area);
+    }
 
-        // 대청은 물론 부재 중 탐색하던 서재·뒷방·보관실에서도 복귀를 감지한다.
-        GameObject area = MapTransitionManager.I.CurrentArea;
-        if (area == null) return false;
-        return area == homeArea || area.name == "ChiefStudy" ||
-            area.name == "ChiefBackRoom" || area.name == "ChiefPhoneRoom";
+    private void FollowPlayerIntoHouseRoom()
+    {
+        var room = PlayerHouseArea();
+        if (room == null)
+        {
+            // 집 밖으로 나간 동안 이장님은 마지막 방에 머문다.
+            houseEntryRemaining = 0f;
+            return;
+        }
+
+        // 플레이어가 방을 옮겼다면 해당 방의 문 스폰에서 실제로 등장시킨다.
+        if (homeRoom != room && !TryEnterHouseRoom(room)) return;
+        if (houseEntryRemaining <= 0f) return;
+        if (player == null) player = FindObjectOfType<PlayerController>();
+
+        houseEntryRemaining = Mathf.Max(0f, houseEntryRemaining - Time.fixedDeltaTime);
+        if (player != null)
+        {
+            Vector2 delta = (Vector2)player.transform.position - body.position;
+            if (delta.sqrMagnitude > 0.001f)
+            {
+                SetFacing(delta);
+                // 짧게 걸어 들어온 뒤 멈춘다. 플레이어/벽과의 충돌은 기존 캐스트로 막는다.
+                if (delta.magnitude > HouseTalkDistance)
+                {
+                    Vector2 target = body.position + delta.normalized * (delta.magnitude - HouseTalkDistance);
+                    WalkTowards(target);
+                }
+            }
+        }
+    }
+
+    private bool TryEnterHouseRoom(GameObject room)
+    {
+        if (!AreaVisible(room)) return false;
+        if (player == null) player = FindObjectOfType<PlayerController>();
+        if (player == null) return false;
+
+        // 문 입구를 우선하고 입구를 플레이어가 막고 있다면 주변의 빈 바닥을 찾는다.
+        Vector2 playerPosition = player.transform.position;
+        Vector2 entry = houseEntries.TryGetValue(room, out Transform spawn) && spawn != null
+            ? (Vector2)spawn.position : (room == homeArea ? HomePoint() : playerPosition);
+        if (!TryFindClearArrival(room, entry, playerPosition, out Vector2 arrival) &&
+            !TryFindClearArrival(room, playerPosition, playerPosition, out arrival))
+            return false; // 겹쳐 스폰하지 않고 다음 프레임에 다시 검사
+
+        phase = Phase.Home;
+        targetIndex = 0;
+        homeRoom = room;
+        walking = false;
+        walkTime = 0f;
+        houseEntryRemaining = HouseEntrySeconds;
+        Teleport(arrival, room);
+        SetFacing(playerPosition - arrival);
+        SetFrame(GetWalkFrames(), 0);
+        RefreshVisibility();
+        Debug.Log($"[Chief] 플레이어가 있는 방 입장: {room.name}");
+        return true;
+    }
+
+    private bool TryFindClearArrival(GameObject room, Vector2 origin, Vector2 playerPosition, out Vector2 arrival)
+    {
+        var roomRenderer = room.GetComponent<SpriteRenderer>();
+        if (ClearArrival(roomRenderer, origin, playerPosition))
+        {
+            arrival = origin;
+            return true;
+        }
+
+        // 입구 또는 플레이어 근처부터, 방 안쪽 방향을 우선하여 짧은 거리 후보를 검사.
+        Vector2 forward = playerPosition - origin;
+        if (forward.sqrMagnitude < 0.001f) forward = Vector2.down;
+        forward.Normalize();
+        Vector2 side = new Vector2(-forward.y, forward.x);
+        for (int ring = 1; ring <= 4; ring++)
+        {
+            float radius = ring * 0.55f;
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * Mathf.PI * 0.25f;
+                Vector2 candidate = origin + radius *
+                    (forward * Mathf.Cos(angle) + side * Mathf.Sin(angle));
+                if (!ClearArrival(roomRenderer, candidate, playerPosition)) continue;
+                arrival = candidate;
+                return true;
+            }
+        }
+
+        arrival = default;
+        return false;
+    }
+
+    private bool ClearArrival(SpriteRenderer roomRenderer, Vector2 candidate, Vector2 playerPosition)
+    {
+        if ((candidate - playerPosition).sqrMagnitude < 0.85f * 0.85f) return false;
+        Vector2 center = candidate + solidCollider.offset;
+        // 바깥이나 방 그림 밖에 빈 공간이 있어도 입장 후보로 선택하지 않는다.
+        if (roomRenderer != null)
+        {
+            Bounds bounds = roomRenderer.bounds;
+            if (center.x < bounds.min.x + 0.35f || center.x > bounds.max.x - 0.35f ||
+                center.y < bounds.min.y + 0.2f || center.y > bounds.max.y - 0.2f) return false;
+        }
+        int count = Physics2D.OverlapBox(center, solidCollider.size, 0f, SolidFilter(), overlaps);
+        if (count == overlaps.Length) return false;
+        for (int i = 0; i < count; i++)
+        {
+            var hit = overlaps[i];
+            if (hit != null && hit != solidCollider &&
+                hit.GetComponentInParent<MapTransitionPoint>() == null)
+                return false;
+        }
+        return true;
     }
 
     private void TryStartHouseTalk(GameState gs, DialogueSystem dialogue)
@@ -387,7 +534,12 @@ public sealed class ChiefMovement : MonoBehaviour
             }
             else if (targetIndex == 0)
             {
-                if (!PlayerBlocksArrival(HomePoint(), homeArea)) SetHome();
+                // 귀가 시 플레이어가 탐색 중인 방으로 바로 입장한다.
+                GameObject room = PlayerHouseArea();
+                if (room != null)
+                    TryEnterHouseRoom(room);
+                else if (!PlayerBlocksArrival(HomePoint(), homeArea))
+                    SetHome();
             }
             else targetIndex--;
 
@@ -395,6 +547,15 @@ public sealed class ChiefMovement : MonoBehaviour
             return;
         }
 
+        WalkTowards(target);
+    }
+
+    // 바깥 이동과 집 안 입장에 공통 적용: 기존 충돌 검사 및 걷기 애니메이션.
+    private void WalkTowards(Vector2 target)
+    {
+        Vector2 current = body.position;
+        Vector2 delta = target - current;
+        if (delta.sqrMagnitude <= ArrivalEpsilon * ArrivalEpsilon) return;
         SetFacing(delta);
         Vector2 next = Vector2.MoveTowards(current, target,
             pixelsPerSecond / pixelsPerUnit * Time.fixedDeltaTime);
@@ -448,11 +609,13 @@ public sealed class ChiefMovement : MonoBehaviour
 
     private Vector2 HomePoint() => (Vector2)homeArea.transform.position + homeOffset;
     private Vector2 OutsidePoint(int i) => (Vector2)outsideArea.transform.position + outsideOffsets[i];
-    private GameObject CurrentArea => phase == Phase.Home ? homeArea : outsideArea;
+    private GameObject CurrentArea => phase == Phase.Home ? (homeRoom != null ? homeRoom : homeArea) : outsideArea;
 
     private void SetHome()
     {
         phase = Phase.Home;
+        homeRoom = homeArea;
+        houseEntryRemaining = 0f;
         targetIndex = 0;
         facing = Dir.Down;
         walking = false;

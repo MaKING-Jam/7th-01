@@ -10,6 +10,7 @@ public class MapTransitionPoint : MonoBehaviour
 
     public GameObject DestinationArea => destinationArea;
     public bool HasSpawnPoint => spawnPoint != null;
+    public Transform SpawnPoint => spawnPoint; // 이장님도 기존 방 입구 위치를 읽어 사용
 
     // 강제 퇴장 이벤트도 문에 이미 설정된 목적지와 스폰 위치를 그대로 사용한다.
     public bool TryMovePlayer(PlayerController player)
