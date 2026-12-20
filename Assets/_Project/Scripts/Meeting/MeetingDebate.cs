@@ -13,7 +13,7 @@ using UnityEngine;
 public sealed class MeetingDebate
 {
     private static readonly string[] NamedResidents = { "jeong", "choi", "park", "han" };
-    private const int WrongEvidenceSuspicion = 10;
+    private const int WrongEvidenceSuspicion = 20;
     private bool Stopped => gs == null || gs.DayRetryInProgress ||
         gs.Suspicion >= GameState.MaxSuspicion;
 
