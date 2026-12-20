@@ -105,6 +105,8 @@ public class Villager : MonoBehaviour
     private Coroutine routine;
     private bool clapPose;   // 박수 친 자세(손 모음)로 고정할지
     private bool busy;       // 의식 연출 중 (고개 돌리기 ~ 원래 방향으로 돌아올 때까지)
+    private bool storyLookActive;
+    private Dir storyLookPreviousFacing;
 
     private Rigidbody2D rb;
     private Vector2 home;
@@ -157,6 +159,14 @@ public class Villager : MonoBehaviour
         GameEvents.RitualStarted -= OnRitualStarted;
         GameEvents.RitualEnded -= OnRitualEnded;
         RitualManager.Clapped -= OnClapped;
+
+        // 소집 방송 중 방 전환으로 비활성화돼도 다음 방문 시 시선·배회가 멈춰 있지 않게.
+        if (storyLookActive)
+        {
+            if (routine != null) StopCoroutine(routine);
+            routine = null;
+            EndStoryLook();
+        }
     }
 
     // ── 의식 ───────────────────────────────────────────────
@@ -367,6 +377,39 @@ public class Villager : MonoBehaviour
         Show();
     }
 
+    /// <summary>회의 소집 방송 때 주민이 잠시 멈추고 주인공을 바라본다.</summary>
+    public void LookAtPlayerFor(Transform target, float delay, float hold)
+    {
+        if (target == null || !isActiveAndEnabled || leaving) return;
+        Dir before = storyLookActive ? storyLookPreviousFacing :
+            busy ? (IsAwake ? awakeFacing : idleFacing) : Facing;
+        StopWalking();
+        busy = true;
+        clapPose = false;
+        Show();
+        Run(StoryLookRoutine(target, delay, hold));
+        storyLookPreviousFacing = before;
+        storyLookActive = true;
+    }
+
+    private IEnumerator StoryLookRoutine(Transform target, float delay, float hold)
+    {
+        // 확대가 먼저 보인 직후 다 같이 고개를 돌리고, 잠깐 고정한다.
+        yield return new WaitForSecondsRealtime(delay);
+        if (target != null) FaceTo(target.position);
+        yield return new WaitForSecondsRealtime(hold);
+        EndStoryLook();
+    }
+
+    private void EndStoryLook()
+    {
+        storyLookActive = false;
+        clapPose = false;
+        Facing = storyLookPreviousFacing;
+        Show();
+        busy = false;
+    }
+
     /// <summary>평소 방향·평소 그림으로 되돌림. A: 대화 끝날 때 호출.</summary>
     public void ResetToIdle()
     {
@@ -507,6 +550,7 @@ public class Villager : MonoBehaviour
     private void Run(IEnumerator r)
     {
         if (routine != null) StopCoroutine(routine);
+        storyLookActive = false;
         routine = StartCoroutine(r);
     }
 
