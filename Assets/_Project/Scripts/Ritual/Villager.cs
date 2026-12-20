@@ -167,6 +167,14 @@ public class Villager : MonoBehaviour
             routine = null;
             EndStoryLook();
         }
+        else if (busy && !leaving)
+        {
+            // 박수 실패 직후 건물 이동으로 응시 코루틴이 끊겨도 배회가 복구되게.
+            if (routine != null) StopCoroutine(routine);
+            routine = null;
+            busy = false;
+            if (sr != null) ResetToIdle();
+        }
     }
 
     // ── 의식 ───────────────────────────────────────────────
@@ -199,9 +207,7 @@ public class Villager : MonoBehaviour
         else
         {
             // 기획: 틀리면 박수 친 채 고개만 주인공 쪽으로 천천히. v5: 근처 주민만
-            bool near = player != null &&
-                        Vector2.Distance(player.position, transform.position) <= stareRadius;
-            if (near)
+            if (IsNearForStare(player))
             {
                 clapPose = true;
                 Run(StareAtPlayer());
@@ -226,12 +232,26 @@ public class Villager : MonoBehaviour
         busy = false;
     }
 
+    public bool IsNearForStare(Transform target)
+    {
+        return target != null && isActiveAndEnabled && !leaving &&
+            Vector2.Distance(target.position, transform.position) <= stareRadius;
+    }
+
     private IEnumerator StareAtPlayer()
     {
         yield return new WaitForSeconds(Random.Range(stareDelay.x, stareDelay.y));
         if (player != null) FaceTo(player.position);
 
-        yield return new WaitForSeconds(stareHold);
+        // 실패 후에도 플레이어 이동은 가능하므로 응시하는 동안 방향을 계속 갱신한다.
+        float elapsed = 0f;
+        while (elapsed < stareHold && player != null)
+        {
+            Dir next = SnapToDir(player.position - transform.position);
+            if (next != Facing) FaceTo(player.position);
+            yield return null;
+            elapsed += Time.deltaTime;
+        }
         ResetToIdle();
         busy = false;
     }
@@ -397,7 +417,14 @@ public class Villager : MonoBehaviour
         // 확대가 먼저 보인 직후 다 같이 고개를 돌리고, 잠깐 고정한다.
         yield return new WaitForSecondsRealtime(delay);
         if (target != null) FaceTo(target.position);
-        yield return new WaitForSecondsRealtime(hold);
+        float elapsed = 0f;
+        while (elapsed < hold && target != null)
+        {
+            if (SnapToDir(target.position - transform.position) != Facing)
+                FaceTo(target.position);
+            yield return null;
+            elapsed += Time.unscaledDeltaTime;
+        }
         EndStoryLook();
     }
 

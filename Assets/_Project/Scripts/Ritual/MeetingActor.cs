@@ -24,6 +24,9 @@ public class MeetingActor : MonoBehaviour
     CharacterSpriteLibrary lib;
     string key;          // 그림 이름의 사람 부분 (jeong, villager1 ...)
     Coroutine routine;
+    bool gazeActive;
+    Dir gazeBefore;
+    bool leaving;
 
     private void Awake()
     {
@@ -51,6 +54,13 @@ public class MeetingActor : MonoBehaviour
     /// <summary>방향 바꾸기 (서 있는 그림).</summary>
     public void Face(Dir d)
     {
+        // 마지막 박수나 다른 명시적인 방향 변경이 들어오면 응시 복원이 덮어쓰지 않게.
+        if (gazeActive)
+        {
+            if (routine != null) StopCoroutine(routine);
+            routine = null;
+            gazeActive = false;
+        }
         Facing = d;
         Show("01", false);
     }
@@ -83,17 +93,55 @@ public class MeetingActor : MonoBehaviour
         Face(SnapToDir(transform.position - worldPos));
     }
 
+    /// <summary>회의에서 잘못 제시한 단서나 삼박 실패에 반응하여 주인공 응시.</summary>
+    public void LookAtPlayerFor(Transform target, float delay, float hold, bool clapPose)
+    {
+        if (target == null || IsChief || HasLeft || leaving || !isActiveAndEnabled) return;
+        Run(GazeRoutine(target, delay, hold, clapPose));
+    }
+
+    IEnumerator GazeRoutine(Transform target, float delay, float hold, bool clapPose)
+    {
+        gazeBefore = Facing;
+        gazeActive = true;
+        yield return new WaitForSecondsRealtime(delay);
+        if (target != null)
+        {
+            Facing = SnapToDir(target.position - transform.position);
+            if (clapPose) Show("clap_02", true);
+            else Show("01", false);
+        }
+        yield return new WaitForSecondsRealtime(hold);
+        RestoreGaze();
+    }
+
+    void RestoreGaze()
+    {
+        if (!gazeActive) return;
+        gazeActive = false;
+        Face(gazeBefore);
+    }
+
+    void OnDisable()
+    {
+        if (!gazeActive) return;
+        if (routine != null) StopCoroutine(routine);
+        routine = null;
+        RestoreGaze();
+    }
+
     /// <summary>박수 한 번 (손 모았다 펴기).</summary>
     public void PlayClapOnce()
     {
-        if (HasLeft) return;
+        if (HasLeft || leaving) return;
         Run(ClapRoutine());
     }
 
     /// <summary>delay초 뒤 출구로 걸어가서 사라짐. 가로 먼저, 그다음 세로.</summary>
     public void WalkOut(Vector3 exit, float delay)
     {
-        if (HasLeft) return;
+        if (HasLeft || leaving) return;
+        leaving = true;
         Run(LeaveRoutine(exit, delay));
     }
 
@@ -177,6 +225,7 @@ public class MeetingActor : MonoBehaviour
     {
         if (!isActiveAndEnabled) return;
         if (routine != null) StopCoroutine(routine);
+        RestoreGaze();
         routine = StartCoroutine(r);
     }
 

@@ -14,6 +14,7 @@ using UnityEngine.UI;
 /// - 암전: 화면 전체 검은 판. HUD·대화창보다 아래(Sort Order -1)라 글자는 그대로 보임
 /// - 확대: Pixel Perfect Camera 기준 해상도를 반으로 → 도트가 안 깨지는 2배 확대
 /// </summary>
+[DefaultExecutionOrder(1000)]
 public class ScreenFx : MonoBehaviour
 {
     public enum Shake { Weak, Normal, Strong }
@@ -44,6 +45,12 @@ public class ScreenFx : MonoBehaviour
     Transform zoomTarget;
     SpriteRenderer zoomTargetSprite;
     Coroutine timedZoomRoutine;
+    bool trackingPlayer;
+    Vector3 baseCameraPosition;
+    Transform fixedBoundary;
+    Vector3 boundaryWorldPosition;
+    Vector3 boundaryLocalPosition;
+    GameObject zoomArea;
 
     // Village HUD를 제외한 실제 게임 영역 중심 (화면 전체의 약 49%, 63%).
     static readonly Vector2 PlayfieldCenter = new Vector2(0.49f, 0.63f);
@@ -202,6 +209,12 @@ public class ScreenFx : MonoBehaviour
         if (fx.zoomedPpc == null) fx.BeginZoom(2f, null);
     }
 
+    // 대화가 끝나도 별도로 시작한 박수 실패/군중 시선의 시간제 연출은 끝까지 유지.
+    public static void EndDialogueZoom()
+    {
+        if (inst != null && inst.timedZoomRoutine == null) inst.ClearZoom();
+    }
+
     /// <summary>주인공을 HUD 안쪽 게임 화면 중심에 맞춘 2배 확대.</summary>
     public static void ZoomAtPlayer()
     {
@@ -213,10 +226,39 @@ public class ScreenFx : MonoBehaviour
     /// <summary>주변 주민의 방향도 읽을 수 있는 1.5배 클로즈업. 정해진 시간 후 복원.</summary>
     public static void ZoomAtPlayerFor(PlayerController player, float seconds)
     {
-        if (player == null) return;
+        if (!CanFocus(player)) return;
         var fx = Inst;
         if (fx.BeginZoom(1.5f, player.transform))
             fx.timedZoomRoutine = fx.StartCoroutine(fx.EndZoomAfter(seconds));
+    }
+
+    static bool CanFocus(PlayerController player)
+    {
+        var gs = GameState.I;
+        var map = MapTransitionManager.I;
+        return player != null && player.isActiveAndEnabled &&
+            (gs == null || (!gs.DayRetryInProgress && gs.Suspicion < GameState.MaxSuspicion)) &&
+            (map == null || !map.IsTransitioning);
+    }
+
+    /// <summary>방송·토론 오답·엇박에서 실제 활성 주민의 방향을 잠시 돌린다.</summary>
+    public static void CrowdLookAtPlayer(PlayerController player, bool clapPose = false, bool nearbyOnly = false)
+    {
+        if (!CanFocus(player)) return;
+        const float delay = 0.15f;
+        const float hold = 2f;
+        ZoomAtPlayerFor(player, delay + hold + 0.15f);
+
+        foreach (var villager in FindObjectsOfType<Villager>())
+        {
+            if (villager.gameObject.scene != player.gameObject.scene ||
+                (nearbyOnly && !villager.IsNearForStare(player.transform))) continue;
+            villager.LookAtPlayerFor(player.transform, delay, hold);
+        }
+        if (nearbyOnly) return;
+        foreach (var actor in FindObjectsOfType<MeetingActor>())
+            if (actor.gameObject.scene == player.gameObject.scene)
+                actor.LookAtPlayerFor(player.transform, delay, hold, clapPose);
     }
 
     bool BeginZoom(float magnification, Transform target)
@@ -235,6 +277,23 @@ public class ScreenFx : MonoBehaviour
         zoomTargetSprite = target != null ? target.GetComponentInChildren<SpriteRenderer>() : null;
         SetRef(ppc, "refResolutionX", Mathf.RoundToInt(baseRefX / magnification));
         SetRef(ppc, "refResolutionY", Mathf.RoundToInt(baseRefY / magnification));
+
+        if (target != null)
+        {
+            trackingPlayer = true;
+            baseCameraPosition = cam.transform.position;
+            // 기존 Village Camera 하위 Boundary는 월드의 이동 제한 충돌체다.
+            // 카메라만 움직이고 이 루트는 원래 월드 위치에 고정한다.
+            fixedBoundary = cam.transform.Find("Boundary");
+            if (fixedBoundary != null)
+            {
+                boundaryWorldPosition = fixedBoundary.position;
+                boundaryLocalPosition = fixedBoundary.localPosition;
+            }
+            var map = MapTransitionManager.I;
+            zoomArea = map != null ? map.CurrentArea : null;
+            ApplyPlayerFocus();
+        }
         return true;
     }
 
@@ -253,15 +312,44 @@ public class ScreenFx : MonoBehaviour
             SetRef(zoomedPpc, "refResolutionX", baseRefX);
             SetRef(zoomedPpc, "refResolutionY", baseRefY);
         }
+        if (trackingPlayer && zoomCamera != null)
+        {
+            zoomCamera.transform.position = baseCameraPosition;
+            zoomCamera.ResetWorldToCameraMatrix();
+            if (fixedBoundary != null) fixedBoundary.localPosition = boundaryLocalPosition;
+        }
+        trackingPlayer = false;
+        fixedBoundary = null;
+        zoomArea = null;
         zoomedPpc = null;
         zoomCamera = null;
         zoomTarget = null;
         zoomTargetSprite = null;
     }
 
-    Vector3 PlayerFocusOffset(Camera cam)
+    void LateUpdate()
     {
-        if (cam != zoomCamera || zoomedPpc == null || zoomTarget == null) return Vector3.zero;
+        if (!trackingPlayer) return;
+        var gs = GameState.I;
+        var map = MapTransitionManager.I;
+        // 맵 이동 및 게임오버에서 카메라가 신규 위치까지 잘못 끌려가지 않게 복원.
+        if (zoomCamera == null || zoomTarget == null ||
+            (gs != null && (gs.DayRetryInProgress || gs.Suspicion >= GameState.MaxSuspicion)) ||
+            (map != null && (map.IsTransitioning || map.CurrentArea != zoomArea)))
+        {
+            ClearZoom();
+            return;
+        }
+
+        // URP는 렌더링 콜백 전에 카메라 행렬을 준비하는 경우가 있으므로
+        // 확대 중심은 LateUpdate에서 실제 카메라 Transform에 적용한다.
+        ApplyPlayerFocus();
+    }
+
+    void ApplyPlayerFocus()
+    {
+        if (!trackingPlayer || zoomCamera == null || zoomedPpc == null || zoomTarget == null) return;
+        var cam = zoomCamera;
 
         Vector3 center = zoomTargetSprite != null && zoomTargetSprite.sprite != null
             ? zoomTargetSprite.bounds.center : zoomTarget.position;
@@ -275,7 +363,11 @@ public class ScreenFx : MonoBehaviour
             cam.transform.position.z);
         desired.x = Mathf.Round(desired.x / PixelSize) * PixelSize;
         desired.y = Mathf.Round(desired.y / PixelSize) * PixelSize;
-        return desired - cam.transform.position;
+        cam.transform.position = desired;
+        // Pixel Perfect/URP가 이전 프레임에 설정한 커스텀 뷰 행렬도 초기화한다.
+        // Transform만 변경하고 기존 뷰 행렬이 남아 있으면 화면은 옛 위치를 바라본다.
+        cam.ResetWorldToCameraMatrix();
+        if (fixedBoundary != null) fixedBoundary.position = boundaryWorldPosition;
     }
 
     static int GetRef(Component c, string prop)
@@ -320,10 +412,9 @@ public class ScreenFx : MonoBehaviour
 
     void OnBegin(ScriptableRenderContext ctx, Camera cam)
     {
-        // 메인 카메라만 렌더링 직전에 이동하고 즉시 원복한다.
-        // Village의 Camera/Boundary 충돌체를 게임 진행 중 옮기지 않는다.
+        // 확대 위치는 이미 LateUpdate에서 적용했다. 렌더링 콜백은 흔들림만 담당한다.
         if (cam != Camera.main) return;
-        Vector3 renderOffset = PlayerFocusOffset(cam) + offset;
+        Vector3 renderOffset = offset;
         if (renderOffset == Vector3.zero) return;
         cam.transform.position += renderOffset;
         applied = renderOffset;
