@@ -25,6 +25,12 @@ public class GameState : MonoBehaviour
         go.AddComponent<GameState>();   // AddComponent 순간 Awake가 실행되어 I가 채워짐
     }
 
+    public static GameState EnsureInstance()
+    {
+        if (I == null) Bootstrap();
+        return I;
+    }
+
     void Awake()
     {
         if (I != null && I != this) 
@@ -289,6 +295,10 @@ public class GameState : MonoBehaviour
     /// <summary>[계약 외 추가] 타이틀에서 새로 시작할 때 전부 초기화.</summary>
     public void ResetForNewGame()
     {
+        // 타이틀 재진입은 Play 세션을 다시 시작하지 않으므로 정적 연출 상태도 명시적으로 초기화.
+        Time.timeScale = 1f;
+        IntroCutscene.ResetForNewGame();
+        EndingRouter.ResetForNewGame();
         DayRetryInProgress = false;
         dayStart = null;
         Suspicion = 0;
@@ -305,7 +315,12 @@ public class GameState : MonoBehaviour
         TimeLeft = 0f; 
         ChiefAway = false;
         RitualMissedToday = false;
-        GameEvents.RaiseSuspicionChanged(Suspicion);
+        // 기존 씬의 HUD 알림에서 예외가 나도 이미 초기화된 상태로 새 씬에 진입한다.
+        try { GameEvents.RaiseSuspicionChanged(Suspicion); }
+        catch (System.Exception ex)
+        {
+            Debug.LogWarning("[GameState] 새 게임 초기화 후 HUD 알림 실패: " + ex);
+        }
     }
 
     // ── v4: 오늘의 울림 리뷰 ───────────────────────────────
