@@ -13,3 +13,7 @@ MonoBehaviour:
   m_Name: DialogueHudArt
   m_EditorClassIdentifier: 
   idlePortrait: {fileID: 21300000, guid: 814145be3dc27b84a8c1489c44c4b282, type: 3}
+  jeongEyesOpen: {fileID: 21300000, guid: dfbb98cd0c9654d41a7918c61e4ff068, type: 3}
+  choiEyesOpen: {fileID: 21300000, guid: 3f10b2af050758e4cb65010d2081c3fe, type: 3}
+  parkEyesOpen: {fileID: 21300000, guid: 37b9c4d5b7c1b2c43a7b60e721df6a32, type: 3}
+  hanEyesOpen: {fileID: 21300000, guid: ed0438bed7ca1c64c9ea11bb1749ddea, type: 3}

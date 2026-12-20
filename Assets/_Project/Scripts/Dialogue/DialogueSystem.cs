@@ -58,6 +58,7 @@ public class DialogueSystem : MonoBehaviour
 
     private Action onComplete;
     private Sprite idlePortrait;
+    private DialogueHudArt hudArt;   // 눈 뜬 초상화(깨어난 주민)도 여기서
     private TMP_Text idleLocation;
     private GameObject nameTag;
     private CanvasGroup portraitFade, nameFade, bodyFade, nameTagFade;
@@ -131,6 +132,7 @@ public class DialogueSystem : MonoBehaviour
 
         // 기존 Village 씬의 UI를 재사용. 에셋 참조는 Resources의 설정 에셋에서 가져온다.
         var art = Resources.Load<DialogueHudArt>("DialogueHudArt");
+        hudArt = art;
         if (art != null) idlePortrait = art.IdlePortrait;
         // 원본 에셋 참조가 로컬 임포트에서 끊겨도 직접 Resources로 로드할 수 있게 보완.
         if (idlePortrait == null) idlePortrait = Resources.Load<Sprite>("UI_PortraitIdle");
@@ -835,6 +837,13 @@ public class DialogueSystem : MonoBehaviour
 
     private Sprite GetPortrait(string id)
     {
+        // 깨어난 주민은 눈 뜬 초상화 (Portrait_○○_eyes_open). 그림이 없으면 원래 초상화
+        if (id != null && hudArt != null && GameState.I != null && GameState.I.Awakened.Contains(id))
+        {
+            var open = hudArt.EyesOpen(id);
+            if (open != null) return open;
+        }
+
         switch (id)
         {
             case "player": return playerPortrait;
