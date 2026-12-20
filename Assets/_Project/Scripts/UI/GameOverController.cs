@@ -20,10 +20,6 @@ public class GameOverController : MonoBehaviour
     private bool initialized;
     private bool initializationFailed;
     private bool initializing;
-    private bool emergencyMode;
-    private Texture2D emergencyClosed, emergencyOpened, emergencyTitle;
-    private float emergencyAlpha, emergencyBlack;
-    private bool emergencyEyesOpened;
     private bool reloadStarted;
     private bool showing;
     private bool ready;
@@ -138,14 +134,8 @@ public class GameOverController : MonoBehaviour
             Destroy(root);
         }
 
-        // Canvas/TMP 문제 때문에 플레이어가 100에서 멈춘 채 화면이 없는 상황을 방지한다.
-        // 원본 그림을 그대로 사용하는 IMGUI 긴급 표시 경로는 CanvasGroup/TMP/Button이 필요 없다.
-        var emergency = new GameObject("[GameOver Emergency]");
-        if (emergency.scene != scene) SceneManager.MoveGameObjectToScene(emergency, scene);
-        var fallback = emergency.AddComponent<GameOverController>();
-        fallback.InitializeEmergency();
-        Debug.LogWarning("[GameOver] Canvas 초기화 실패 → 긴급 게임오버 그림 및 재시도 UI 사용.");
-        return fallback;
+        Debug.LogError("[GameOver] 게임오버 Canvas 초기화 실패. 앞에 출력된 예외를 확인하세요.");
+        return null;
     }
 
     private void Awake()
@@ -178,31 +168,6 @@ public class GameOverController : MonoBehaviour
             return false;
         }
         finally { initializing = false; }
-    }
-
-    private static Texture2D LoadEmergencyTexture(string path)
-    {
-        try
-        {
-            var texture = Resources.Load<Texture2D>(path);
-            if (texture != null) return texture;
-            var sprite = Resources.Load<Sprite>(path);
-            return sprite != null ? sprite.texture : null;
-        }
-        catch (System.Exception ex)
-        {
-            Debug.LogException(ex);
-            return null;
-        }
-    }
-
-    private void InitializeEmergency()
-    {
-        emergencyMode = true;
-        emergencyClosed = LoadEmergencyTexture("GameOver/BG_GameOver_transition");
-        emergencyOpened = LoadEmergencyTexture("GameOver/BG_GameOver");
-        emergencyTitle = LoadEmergencyTexture("GameOver/Text_GameOver");
-        initialized = true;
     }
 
     private void OnEnable()
@@ -346,34 +311,30 @@ public class GameOverController : MonoBehaviour
         ready = false;
         reloadStarted = false;
 
-        if (!emergencyMode)
+        try
         {
-            try
-            {
-                artwork.SetActive(true);
-                background.sprite = closedEyes != null ? closedEyes : openedEyes;
-                background.enabled = background.sprite != null;
-                caughtText.enabled = caughtText.sprite != null;
-                if (fallbackTitle != null) fallbackTitle.gameObject.SetActive(caughtText.sprite == null);
-                retryButton.gameObject.SetActive(true);
-                retryButton.interactable = false;
-                black.color = Color.clear;
-                panelGroup.alpha = 0f;
-                panel.SetActive(true);
-            }
-            catch (System.Exception ex)
-            {
-                Debug.LogWarning("[GameOver] Canvas 표시 중 오류 → 긴급 표시로 전환.", this);
-                Debug.LogException(ex, this);
-                if (panel != null) panel.SetActive(false);
-                InitializeEmergency();
-            }
+            artwork.SetActive(true);
+            background.sprite = closedEyes != null ? closedEyes : openedEyes;
+            background.enabled = background.sprite != null;
+            caughtText.enabled = caughtText.sprite != null;
+            if (fallbackTitle != null) fallbackTitle.gameObject.SetActive(caughtText.sprite == null);
+            retryButton.gameObject.SetActive(true);
+            retryButton.interactable = false;
+            black.color = Color.clear;
+            panelGroup.alpha = 0f;
+            panel.SetActive(true);
         }
-        if (emergencyMode)
+        catch (System.Exception ex)
         {
-            emergencyAlpha = 0f;
-            emergencyBlack = 0f;
-            emergencyEyesOpened = false;
+            initialized = false;
+            initializationFailed = true;
+            Debug.LogError("[GameOver] Canvas 표시 중 오류.", this);
+            Debug.LogException(ex, this);
+            if (panel != null) panel.SetActive(false);
+            enabled = false;
+            // 실패한 런타임 인스턴스는 제거하고 GameState의 정상 UI 재시도를 허용한다.
+            if (gameObject.name == "[GameOver]") Destroy(gameObject);
+            return;
         }
         // UI 활성화가 끝난 뒤에만 재시도 상태를 켠다. 초기화 오류가 입력 잠금만 남기지 않게.
         showing = true;
@@ -384,13 +345,9 @@ public class GameOverController : MonoBehaviour
 
     private IEnumerator ShowCaught()
     {
-        yield return Fade(0f, 1f, value =>
-        {
-            if (emergencyMode) emergencyAlpha = value;
-            else panelGroup.alpha = value;
-        });
+        yield return Fade(0f, 1f, value => panelGroup.alpha = value);
         ready = true;
-        if (!emergencyMode && retryButton != null) retryButton.interactable = true;
+        if (retryButton != null) retryButton.interactable = true;
     }
 
     private void Update()
@@ -408,82 +365,25 @@ public class GameOverController : MonoBehaviour
             Retry();
     }
 
-    // 마지막 안전망: 기본 Unity GUI로 원본 480×270 그림을 비율 유지해 표시한다.
-    // Z 키/클릭 모두 기존 Retry()를 사용하므로 감은 눈→뜬 눈→일차 복귀 순서는 동일하다.
-    private void OnGUI()
-    {
-        if (!emergencyMode || !showing) return;
-
-        var previousColor = GUI.color;
-        var previousDepth = GUI.depth;
-        GUI.depth = -10000;
-        var screen = new Rect(0f, 0f, Screen.width, Screen.height);
-        float scale = Mathf.Min(Screen.width / 480f, Screen.height / 270f);
-        var rect = new Rect((Screen.width - 480f * scale) * 0.5f,
-            (Screen.height - 270f * scale) * 0.5f, 480f * scale, 270f * scale);
-        GUI.color = new Color(1f, 1f, 1f, emergencyAlpha);
-        GUI.DrawTexture(screen, Texture2D.blackTexture);
-        var eyes = emergencyEyesOpened
-            ? (emergencyOpened != null ? emergencyOpened : emergencyClosed)
-            : (emergencyClosed != null ? emergencyClosed : emergencyOpened);
-        if (eyes != null) GUI.DrawTexture(rect, eyes, ScaleMode.StretchToFill, true);
-
-        if (!emergencyEyesOpened)
-        {
-            if (emergencyTitle != null) GUI.DrawTexture(rect, emergencyTitle, ScaleMode.StretchToFill, true);
-            else
-            {
-                var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter,
-                    fontSize = Mathf.Max(16, Mathf.RoundToInt(16f * scale)) };
-                GUI.Label(new Rect(rect.x, rect.y + 80f * scale, rect.width, 34f * scale), "CAUGHT", style);
-            }
-
-            if (ready)
-            {
-                var style = new GUIStyle(GUI.skin.button) { fontSize = Mathf.Max(12, Mathf.RoundToInt(11f * scale)) };
-                var retryRect = new Rect(rect.center.x - 54f * scale,
-                    rect.center.y, 108f * scale, 24f * scale);
-                if (GUI.Button(retryRect, "Z / RETRY", style)) Retry();
-            }
-        }
-
-        if (emergencyBlack > 0f)
-        {
-            GUI.color = new Color(1f, 1f, 1f, emergencyBlack);
-            GUI.DrawTexture(screen, Texture2D.blackTexture);
-        }
-        GUI.color = previousColor;
-        GUI.depth = previousDepth;
-    }
-
     private void Retry()
     {
         if (!showing || !ready) return;
         ready = false;   // 버튼 및 키 입력 중복 방지
-        if (emergencyMode)
-            emergencyEyesOpened = true;
-        else
-        {
-            retryButton.interactable = false;
-            retryButton.gameObject.SetActive(false);
-            caughtText.enabled = false;
-            if (fallbackTitle != null) fallbackTitle.gameObject.SetActive(false);
+        retryButton.interactable = false;
+        retryButton.gameObject.SetActive(false);
+        caughtText.enabled = false;
+        if (fallbackTitle != null) fallbackTitle.gameObject.SetActive(false);
 
-            // 페이드 없이 같은 프레임에 눈을 뜬 이미지로 전환한다.
-            background.sprite = openedEyes != null ? openedEyes : closedEyes;
-            background.enabled = background.sprite != null;
-        }
+        // 페이드 없이 같은 프레임에 눈을 뜬 이미지로 전환한다.
+        background.sprite = openedEyes != null ? openedEyes : closedEyes;
+        background.enabled = background.sprite != null;
         StartCoroutine(ReturnAfterOpeningEyes());
     }
 
     private IEnumerator ReturnAfterOpeningEyes()
     {
         yield return new WaitForSecondsRealtime(Mathf.Max(0f, openedEyesSeconds));
-        yield return Fade(0f, 1f, value =>
-        {
-            if (emergencyMode) emergencyBlack = value;
-            else black.color = new Color(0f, 0f, 0f, value);
-        });
+        yield return Fade(0f, 1f, value => black.color = new Color(0f, 0f, 0f, value));
 
         // 대화/회의/토론/의식의 코루틴과 맵/NPC 상태를 전부 초기화하려고
         // Village를 새로 로드한다. GameState는 씬을 넘겨 유지되는 체크포인트를 복구한다.
