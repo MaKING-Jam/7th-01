@@ -213,7 +213,7 @@ public sealed class MeetingDebate
             // 정답 단서를 못 얻었어도 모든 발언을 듣고 진행할 수 있다.
             // 마지막 이장님 발언은 반박하지 않고도 마지막 박수로 갈 수 있다.
             bool canSkip = heard.All(v => v) && (!hasAnswer || statement.id == "chief");
-            string nextHint = statement.id == "chief" ? "E 마지막 박수로 (반박 생략)" : "E 다음 주민 (미설득)";
+            string nextHint = statement.id == "chief" ? "E 마지막 박수로 (반박 생략)" : "E 다음 주민(설득 포기)";
             string hint = $"발언 {index + 1}/{statement.lines.Length}   ← → 발언 선택   Z 추궁   X 단서 제시" +
                 (canSkip ? "\n" + nextHint : "");
 
