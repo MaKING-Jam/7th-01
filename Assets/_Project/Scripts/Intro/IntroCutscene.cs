@@ -42,6 +42,8 @@ public sealed class IntroCutscene : MonoBehaviour
     private Texture2D edgeShadeTexture;
     private RectTransform pictureRect, dialogue;
     private TextMeshProUGUI speaker, body, advance;
+    private Button skipButton;
+    private bool endingCuts;
     private float shake;
     private bool applicationQuitting;
 
@@ -212,10 +214,10 @@ public sealed class IntroCutscene : MonoBehaviour
         autoVillage = inVillage;
         AcquireLock();
 
-        CreateUI();
+        CreateUI(cuts.Length > 0);
         AudioManager.I?.StopBgm();
         StartCoroutine(Run(cuts));
-        Debug.Log("[Intro] 컷신 재생 시작. Z로 진행하세요.");
+        Debug.Log("[Intro] 컷신 재생 시작. Z로 진행, Esc로 건너뛰기.");
         return true;
     }
 
@@ -227,7 +229,7 @@ public sealed class IntroCutscene : MonoBehaviour
             Destroy(gameObject);
     }
 
-    private void CreateUI()
+    private void CreateUI(bool showSkip)
     {
         // ScreenSpaceOverlay Canvas를 프리팹 루트에 두어 씬 계층과 무관하게 표시.
         var canvasObj = gameObject;
@@ -243,9 +245,9 @@ public sealed class IntroCutscene : MonoBehaviour
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         overlay = canvasObj.AddComponent<CanvasGroup>();
         canvasObj.AddComponent<GraphicRaycaster>();
-        // 바탕은 마우스 클릭도 차단하지만 진행은 Z키만 사용한다.
+        // 바탕은 뒤쪽 UI 클릭을 막고, 인트로 중에는 건너뛰기만 마우스로 선택 가능.
         overlay.blocksRaycasts = true;
-        overlay.interactable = false;
+        overlay.interactable = showSkip;
         var root = (RectTransform)canvasObj.transform;
 
         var black = MakeImage("Black backdrop", root, Color.black, null);
@@ -287,6 +289,50 @@ public sealed class IntroCutscene : MonoBehaviour
             10, TextAlignmentOptions.MidlineRight);
         advance.text = "Z ▼";
         dialogue.gameObject.SetActive(false);
+
+        // 원본 480x270의 오른쪽 위에 배치하므로 화면 비율이 달라도 잘리지 않는다.
+        if (showSkip) CreateSkipButton(viewport);
+    }
+
+    private void CreateSkipButton(RectTransform viewport)
+    {
+        // 기존 갈무리 폰트와 팔레트를 사용. 그림 위에서도 읽을 수 있는 작은 어두운 배경.
+        var back = MakeImage("Skip Intro", viewport, new Color32(20, 28, 41, 225), null);
+        back.rectTransform.anchoredPosition = new Vector2(180f, 119f);
+        back.rectTransform.sizeDelta = new Vector2(108f, 20f);
+        back.raycastTarget = true;
+
+        var label = MakeText("Skip Label", back.rectTransform, Vector2.zero,
+            new Vector2(104f, 18f), 11f, TextAlignmentOptions.Center);
+        label.text = "건너뛰기 (Esc)";
+        label.enableWordWrapping = false;
+        label.color = GameTextPalette.White;
+
+        skipButton = back.gameObject.AddComponent<Button>();
+        skipButton.targetGraphic = label;
+        skipButton.transition = Selectable.Transition.ColorTint;
+        var colors = ColorBlock.defaultColorBlock;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = GameTextPalette.LightBlueGray;
+        colors.selectedColor = Color.white;
+        colors.pressedColor = GameTextPalette.BlueGray;
+        colors.fadeDuration = 0.08f;
+        skipButton.colors = colors;
+        var navigation = skipButton.navigation;
+        navigation.mode = Navigation.Mode.None;
+        skipButton.navigation = navigation;
+        skipButton.onClick.AddListener(SkipIntro);
+    }
+
+    private void SkipIntro()
+    {
+        if (endingCuts || skipButton == null || !skipButton.isActiveAndEnabled) return;
+
+        // 현재 컷의 타이핑/효과음/대기 코루틴만 중단. 빈집 이동과 정 씨 안내는
+        // 일반 재생 종료와 같은 경로를 사용해 잠금 및 씬 전환 중복을 방지한다.
+        StopAllCoroutines();
+        AudioManager.I?.Play(Sfx.Select);
+        StartCoroutine(FinishOpening(true));
     }
 
     private static RectTransform Rect(string name, Transform parent, Vector2 position, Vector2 size)
@@ -367,10 +413,37 @@ public sealed class IntroCutscene : MonoBehaviour
                 yield return FadeCurtain(curtain.color.a, 1f, fadeSeconds * 0.5f);
         }
 
+        yield return FinishOpening(false);
+    }
+
+    private IEnumerator FinishOpening(bool skipped)
+    {
+        if (endingCuts) yield break;
+        endingCuts = true;
+
+        if (skipButton != null)
+        {
+            skipButton.interactable = false;
+            skipButton.gameObject.SetActive(false);
+        }
+        overlay.interactable = false;
+        dialogue.gameObject.SetActive(false);
+        shake = 0f;
+        ResetPictureMotion();
+
         // 암전 중 발소리/끌리는 소리가 방으로 넘어가지 않도록 정리.
         StopCutsceneFootsteps();
         if (sceneSfx != null) sceneSfx.Stop();
-        AudioManager.I?.StopAmbience(fadeSeconds);
+        AudioManager.I?.StopAmbience(skipped ? 0.25f : fadeSeconds);
+        if (skipped)
+        {
+            AudioManager.I?.StopBgm();
+            AudioManager.I?.SetWalking(false);
+            // 어느 컷에서 건너뛰더라도 잠깐 암전한 뒤 기존 눈뜨기 연출로 이어간다.
+            yield return FadeCurtain(curtain.color.a, 1f, 0.25f);
+        }
+        SetCurtain(1f);
+
         // 아직 완전한 암전일 때 기존 빈집으로 이동. Village 씬/맵 코드는 수정하지 않는다.
         if (autoVillage)
         {
@@ -409,7 +482,7 @@ public sealed class IntroCutscene : MonoBehaviour
         yield return null;
         finished = true;
         ReleaseLock();
-        Debug.Log("[Intro] 컷신 재생 완료.");
+        Debug.Log(skipped ? "[Intro] 컷신 건너뛰기 완료." : "[Intro] 컷신 재생 완료.");
         if (!autoVillage && completed != null) skipNextVillage = true;
         Action callback = completed;
         completed = null;
@@ -669,6 +742,10 @@ public sealed class IntroCutscene : MonoBehaviour
             previousLock = false;
             state.InputLocked = true;
         }
+        if (!endingCuts && skipButton != null && skipButton.isActiveAndEnabled &&
+            Input.GetKeyDown(KeyCode.Escape))
+            SkipIntro();
+
         // 정 씨의 걸음은 파일 끝 무음 구간 전에 되감는다 (기존 2.8초 설정).
         if (cutsceneFootsteps != null && cutsceneFootsteps.loop && cutsceneFootsteps.isPlaying &&
             cutsceneFootsteps.time >= FootstepLoopEnd)
