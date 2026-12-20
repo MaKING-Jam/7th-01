@@ -147,6 +147,8 @@ public class RitualManager : MonoBehaviour
             }
 
             GameState.I.AddSuspicion(offbeatDelta, "의식이 없을 때 박수를 침");
+            // 의식 밖 박수도 의심을 올리는 실수이므로 근처 주민의 시선과 확대를 연출.
+            ScreenFx.CrowdLookAtPlayer(player, nearbyOnly: true);
 
             Debug.Log($"[Ritual] 의식 밖 박수 +{offbeatDelta}");
         }
@@ -267,6 +269,7 @@ public class RitualManager : MonoBehaviour
         }
         IsActive = false;
         GameEvents.RaiseRitualEnded(success);
+        if (!success) ScreenFx.CrowdLookAtPlayer(player, clapPose: true);
         ResetTimer();
         onEnded?.Invoke(success);
     }
@@ -356,6 +359,9 @@ public class RitualManager : MonoBehaviour
 
         IsActive = false;
         GameEvents.RaiseRitualEnded(success);
+        // 근처 주민의 기존 0.2~0.9초 순차 회전 + 2초 응시가 보이는 동안 확대.
+        // 오프닝 무벌점 연습은 안내 흐름을 유지한다.
+        if (!success && !guidedTutorial) ScreenFx.ZoomAtPlayerFor(player, 3.0f);
 
         // 부른 쪽에 결과 전달 (한 번만)
         var cb = endedCallback;

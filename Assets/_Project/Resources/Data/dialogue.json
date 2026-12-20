@@ -1048,7 +1048,10 @@
    "speaker": "",
    "portrait": null,
    "text": "(주민들이 박수를 치던 채로 고개만 돌려 주인공을 본다)",
-   "type": "narration"
+   "type": "narration",
+   "fx": [
+    "crowd_stare_player"
+   ]
   }
  ],
  "meeting_ritual": [
