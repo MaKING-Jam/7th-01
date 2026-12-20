@@ -3,8 +3,9 @@
 [RequireComponent(typeof(PlayerController))]
 public class PlayerInteractor : MonoBehaviour
 {
-    [SerializeField] private float interactDistance = 1f;
+    [SerializeField] private float interactDistance = 1.2f;
     [SerializeField] private LayerMask interactionMask;
+    [SerializeField] private float interactRadius = 0.25f;
 
     private PlayerController player;
     private bool ritualActive;
@@ -56,16 +57,17 @@ public class PlayerInteractor : MonoBehaviour
     private void TryInteract()
     {
         Vector2 direction = GetFacingVector();
-        RaycastHit2D hit = Physics2D.Raycast(transform.position, direction, interactDistance, interactionMask);
 
-        if(hit.collider == null)
+        RaycastHit2D hit = Physics2D.CircleCast(transform.position, interactRadius, direction, interactDistance, interactionMask);
+
+        if (hit.collider == null)
         {
             return;
         }
 
         Interactable target = hit.collider.GetComponentInParent<Interactable>();
 
-        if(target != null)
+        if (target != null)
         {
             target.Interact();
         }
