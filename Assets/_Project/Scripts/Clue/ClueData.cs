@@ -109,7 +109,8 @@ public class ClueData
             case "clues>=2":
                 return state.Clues.Count >= 2;
             case "clues>=4":
-                return state.Clues.Count >= 4;
+                // 설득·취재 단서를 합산하되 공용 장부는 한 번만 계산한다.
+                return state.Clues.Union(state.PressClues).Count() >= 4;
             case "chief_away":
                 return state.ChiefAway;
             default:
