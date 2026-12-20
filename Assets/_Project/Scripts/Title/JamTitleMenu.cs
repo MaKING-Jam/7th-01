@@ -14,6 +14,7 @@ public sealed class JamTitleMenu : MonoBehaviour
     private Button startButton;
     private Button quitButton;
     private bool loading;
+    private bool pressedStart;
 
     private void Awake()
     {
@@ -54,14 +55,39 @@ public sealed class JamTitleMenu : MonoBehaviour
 
     private void Start()
     {
-        AudioManager.I?.PlayBgm(Bgm.Title);
+        var audio = AudioManager.I;
+        if (audio != null) audio.PlayBgm(Bgm.Title);
     }
 
     private void Update()
     {
+        if (loading) return;
         if (Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.Return) ||
             Input.GetKeyDown(KeyCode.KeypadEnter))
+        {
             StartGame();
+            return;
+        }
+
+        // 크레딧에서 돌아온 뒤 EventSystem의 클릭 처리가 누락되어도 동일한 시작 버튼을 누를 수 있다.
+        // 시작 글자 안에서 누르고 뗀 경우만 허용하며, 정상 Button.onClick과의 중복은 loading으로 차단한다.
+        if (Input.GetMouseButtonDown(0)) pressedStart = PointerOnStart();
+        if (Input.GetMouseButtonUp(0))
+        {
+            bool clicked = pressedStart && PointerOnStart();
+            pressedStart = false;
+            if (clicked) StartGame();
+        }
+    }
+
+    private bool PointerOnStart()
+    {
+        if (label == null || startButton == null || !startButton.isActiveAndEnabled ||
+            !startButton.interactable) return false;
+        var canvas = label.canvas;
+        Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
+            ? canvas.worldCamera : null;
+        return RectTransformUtility.RectangleContainsScreenPoint(label.rectTransform, Input.mousePosition, camera);
     }
 
     public void StartGame()
@@ -72,14 +98,42 @@ public sealed class JamTitleMenu : MonoBehaviour
             Debug.LogError("[Title] Build Settings에 다음 씬을 등록하세요: " + nextScene);
             return;
         }
-        loading = true;
-        if (startButton != null) startButton.interactable = false;
-        if (quitButton != null) quitButton.interactable = false;
-        AudioManager.I?.Play(Sfx.Select);
-        GameState.I?.ResetForNewGame();
-        // 현재는 Village로 진입하면 기존 인트로 자동 재생. 중간 씬 추가 시
-        // Inspector의 Next Scene만 바꾸고 그 씬을 Build Settings에 등록한다.
-        SceneManager.LoadScene(nextScene, LoadSceneMode.Single);
+        SetLoading(true);
+        try
+        {
+            // 새 게임 상태를 먼저 초기화하고, 선택 효과음 실패는 씬 진입을 막지 않게 분리한다.
+            GameState.EnsureInstance().ResetForNewGame();
+            try
+            {
+                var audio = AudioManager.I;
+                if (audio != null) audio.Play(Sfx.Select);
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogWarning("[Title] 선택 효과음 재생 실패: " + ex.Message);
+            }
+
+            Debug.Log("[Title] 새 게임 시작 → " + nextScene);
+            // 정상 실행과 크레딧 복귀 이후 모두 동일한 단일 씬 로드 경로.
+            // Village의 기존 자동 인트로가 이어서 재생된다.
+            var operation = SceneManager.LoadSceneAsync(nextScene, LoadSceneMode.Single);
+            if (operation == null)
+                throw new System.InvalidOperationException("씬 로드 요청 실패: " + nextScene);
+        }
+        catch (System.Exception ex)
+        {
+            // 초기화 / 로드 실패로 시작 버튼이 영구적으로 잠기지 않도록 복구.
+            SetLoading(false);
+            Debug.LogError("[Title] 게임 시작 실패: " + ex);
+        }
+    }
+
+    private void SetLoading(bool value)
+    {
+        loading = value;
+        pressedStart = false;
+        if (startButton != null) startButton.interactable = !value;
+        if (quitButton != null) quitButton.interactable = !value;
     }
 
     public void QuitGame()
