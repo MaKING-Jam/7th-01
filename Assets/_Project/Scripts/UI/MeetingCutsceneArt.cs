@@ -45,7 +45,7 @@ internal static class MeetingCutsceneOverlay
         MakeImage("Objection", Viewport(root), art.Objection, Color.white);
         try
         {
-            yield return new WaitForSecondsRealtime(0.75f);
+            yield return new WaitForSecondsRealtime(1.5f);
             if (root != null && root.activeSelf)
                 yield return Fade(group, 1f, 0f, 0.15f);
         }
