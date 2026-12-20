@@ -13,6 +13,9 @@ using UnityEngine;
 public sealed class MeetingDebate
 {
     private static readonly string[] NamedResidents = { "jeong", "choi", "park", "han" };
+    private const int WrongEvidenceSuspicion = 20;
+    private bool Stopped => gs == null || gs.DayRetryInProgress ||
+        gs.Suspicion >= GameState.MaxSuspicion;
 
     public static int PersuadedCount => GameState.I == null ? 0 :
         NamedResidents.Count(id => GameState.I.Awakened.Contains(id));
@@ -117,12 +120,15 @@ public sealed class MeetingDebate
             int previousRound = data.statements[0].round;
             foreach (var statement in data.statements)
             {
+                if (Stopped) yield break;
                 if (statement.round != previousRound)
                 {
                     yield return InterRoundClap();
+                    if (Stopped) yield break;
                     previousRound = statement.round;
                 }
                 yield return Discuss(statement);
+                if (Stopped) yield break;
             }
 
             Debug.Log($"[Debate] 토론 완료. 설득된 이름 있는 주민: {PersuadedCount}/4 " +
@@ -203,9 +209,10 @@ public sealed class MeetingDebate
         int index = 0;
         bool[] heard = new bool[statement.lines.Length];
 
-        while (true)
+        while (!Stopped)
         {
             yield return WaitUntilFree();
+            if (Stopped) yield break;
             var line = StatementLine(statement, index);
             bool firstRead = !heard[index];
             heard[index] = true;
@@ -223,7 +230,7 @@ public sealed class MeetingDebate
                 firstRead, firstRead, richText: true);
             yield return null; // 직전 대사에서 마지막으로 누른 Z를 추궁으로 소비하지 않음.
 
-            while (true)
+            while (!Stopped)
             {
                 if (Input.GetKeyDown(KeyCode.LeftArrow))
                 {
@@ -254,17 +261,22 @@ public sealed class MeetingDebate
                     yield return SelectEvidence(line, clue => selected = clue);
                     ReleasePrompt();
 
+                    if (Stopped) yield break;
                     if (!CanPresent(gs, selected)) break; // 취소, 보유 단서 없음/더 이상 소지하지 않음
                     if (index == statement.contradiction && selected.id == statement.answer)
                     {
                         yield return Say(statement.rebuttal);
+                        if (Stopped) yield break;
                         yield return Confess(statement);
                         yield break;
                     }
 
                     // 정답 단서라도 모순 문장이 아니면 오답이다.
-                    gs.AddSuspicion(20, "발언과 맞지 않는 단서를 제시함");
+                    gs.AddSuspicion(WrongEvidenceSuspicion, "발언과 맞지 않는 단서를 제시함");
+                    // 70은 1·2일차 지목 기준일 뿐. 토론에서 100에 닿으면 Caught/게임오버로 즉시 중단.
+                    if (Stopped) yield break;
                     yield return WaitUntilFree();
+                    if (Stopped) yield break;
                     yield return Say(DialogueData.getLines("meeting_wrong"));
                     break;
                 }
@@ -280,7 +292,7 @@ public sealed class MeetingDebate
         var choices = AvailableEvidence(gs);
         Debug.Log($"[Debate] 보유 설득 단서 {choices.Count}개: {string.Join(", ", choices.Select(c => c.id))}");
         int index = 0;
-        while (true)
+        while (!Stopped)
         {
             // 표시와 실제 제출 모두 현재 소유 여부를 다시 확인한다.
             choices = AvailableEvidence(gs);
@@ -292,7 +304,7 @@ public sealed class MeetingDebate
             dialogue.ShowDebatePrompt(speaker, "단서", content, false, false, icon);
             yield return null;
 
-            while (true)
+            while (!Stopped)
             {
                 if (Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.Escape))
                 {
@@ -326,6 +338,7 @@ public sealed class MeetingDebate
 
     private IEnumerator Confess(Statement statement)
     {
+        if (Stopped) yield break;
         var lines = statement.confession;
         // 각성 안내가 뜨는 순간에 주민의 상태와 초상화를 변경한다.
         // GameState의 HashSet으로 중복 집계 방지. 이장님은 각성하지 않는다.
@@ -338,6 +351,7 @@ public sealed class MeetingDebate
         if (lines.Length > 0 && lines[lines.Length - 1].type == "system")
         {
             yield return Say(lines.Take(lines.Length - 1).ToArray());
+            if (Stopped) yield break;
             gs.Awaken(statement.awaken);
             var last = lines[lines.Length - 1];
             var notice = new DialogueLine
@@ -350,7 +364,7 @@ public sealed class MeetingDebate
         else
         {
             yield return Say(lines);
-            gs.Awaken(statement.awaken);
+            if (!Stopped) gs.Awaken(statement.awaken);
         }
     }
 
@@ -358,25 +372,27 @@ public sealed class MeetingDebate
     {
         yield return Say(DialogueData.getLines("meeting_ritual"));
         yield return WaitUntilFree();
+        if (Stopped) yield break;
         dialogue.SetTutorialHint("이장님을 바라보고 Space로 세 번 박수");
         bool finished = false;
         RitualManager.I.TriggerClosingClap(chief, _ => finished = true);
-        while (!finished) yield return null;
+        while (!finished && !Stopped) yield return null;
         dialogue.SetTutorialHint(null);
         yield return WaitUntilFree();
     }
 
     private IEnumerator WaitUntilFree()
     {
-        while (gs.InputLocked || gs.InDialogue || dialogue.IsPlaying) yield return null;
+        while (!Stopped && (gs.InputLocked || gs.InDialogue || dialogue.IsPlaying)) yield return null;
     }
 
     private IEnumerator Say(DialogueLine[] lines)
     {
-        if (lines == null || lines.Length == 0) yield break;
+        if (Stopped || lines == null || lines.Length == 0) yield break;
         yield return WaitUntilFree();
+        if (Stopped) yield break;
         if (dialogue.PlayLines(lines))
-            while (dialogue.IsPlaying) yield return null;
+            while (!Stopped && dialogue.IsPlaying) yield return null;
     }
 
     private void AcquirePrompt()
