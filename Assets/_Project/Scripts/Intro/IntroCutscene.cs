@@ -593,7 +593,7 @@ public sealed class IntroCutscene : MonoBehaviour
         if (quiet && !fx.Contains("small")) fx.Add("small");
         return new DialogueLine
         {
-            speaker = line.speaker, portrait = line.portrait, text = text.Trim(),
+            speaker = line.speaker, portrait = line.portrait, text = (string.IsNullOrEmpty(line.displayText) ? text : line.displayText).Trim(),
             type = line.type, fx = fx.ToArray()
         };
     }
