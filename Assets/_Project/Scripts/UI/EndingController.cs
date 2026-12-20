@@ -39,7 +39,7 @@ public class EndingController : MonoBehaviour
         ShowBg(null);
 
         // 회의/마지막 박수에서 전달한 실제 결과는 Inspector의 테스트 값보다 반드시 우선한다.
-        if (!EndingRouter.TryConsumeResult(out EndingType ending))
+        if (!EndingRouter.TryConsumeResult(out EndingType ending, out bool hallPlayed))
         {
 #if UNITY_EDITOR
             // Ending 씬을 직접 Play한 경우에만 테스트용 엔딩을 허용한다.
@@ -49,17 +49,21 @@ public class EndingController : MonoBehaviour
 #endif
         }
         Debug.Log($"[Ending] 재생 시작: {ending}");
-        StartCoroutine(Run(ending));
+        StartCoroutine(Run(ending, hallPlayed));
     }
 
-    private IEnumerator Run(EndingType ending)
+    private IEnumerator Run(EndingType ending, bool hallPlayed)
     {
         // 의심 연출은 Ending 씬에서 알아서 꺼짐 (SuspicionScreenFx.IsSuspicionScene)
         if (ending == EndingType.Sacrifice)
         {
             AudioManager.I?.PlayBgm(Bgm.EndingSacrifice);
-            ShowBg(sacrificeBg);
-            yield return PlayScript("ending_sacrifice");
+            // 배 안 그림은 대청 대사가 아니라 실제 배 장면에서 처음 공개한다.
+            // 씬 전환 시 ScreenFx가 초기화되므로 검은 화면을 명시적으로 유지.
+            ShowBg(null);
+            ScreenFx.Fade(true, 0f);
+            if (hallPlayed && GameState.I != null) GameState.I.InputLocked = false;
+            yield return PlayScript("ending_sacrifice", hallPlayed);
         }
         else
         {
@@ -97,15 +101,101 @@ public class EndingController : MonoBehaviour
         if (sacrificeBg != null) sacrificeBg.SetActive(bg == sacrificeBg);
     }
 
+    private static int FindSacrificeDoor(DialogueLine[] lines)
+    {
+        return lines == null ? -1 : Array.FindIndex(lines, line => line != null &&
+            (line.text ?? "").StartsWith("(검은 화면.", StringComparison.Ordinal));
+    }
+
+    // 제물 엔딩 전반부는 현재 대청의 실제 주민·이장님·대화 UI로 표현.
+    // 문 열리는 검은 장면부터 Ending 씬이 이어받는다.
+    public static IEnumerator PlaySacrificeHall(Action<bool> onCompleted)
+    {
+        var lines = DialogueData.getLines("ending_sacrifice");
+        int door = FindSacrificeDoor(lines);
+        var ds = DialogueSystem.I;
+        if (door <= 0 || ds == null || !ds.isActiveAndEnabled)
+        {
+            onCompleted?.Invoke(false);
+            yield break;
+        }
+
+        while (ds.IsPlaying) yield return null;
+        AudioManager.I?.PlayBgm(Bgm.EndingSacrifice);
+
+        var batch = new List<DialogueLine>();
+        for (int i = 0; i < door; i++)
+        {
+            var line = lines[i];
+            if (line == null) continue;
+            if ((line.text ?? "").StartsWith("(주민들의 박수가", StringComparison.Ordinal))
+            {
+                if (batch.Count > 0)
+                {
+                    yield return Say(batch.ToArray());
+                    batch.Clear();
+                }
+                var gs = GameState.I;
+                bool previousLock = gs != null && gs.InputLocked;
+                if (gs != null) gs.InputLocked = true;
+                yield return SacrificeCrowdClaps(true);
+                if (gs != null) gs.InputLocked = previousLock;
+            }
+            else
+            {
+                batch.Add(line);
+            }
+        }
+        if (batch.Count > 0) yield return Say(batch.ToArray());
+
+        // 이 암전에서 실제 씬을 전환한다. 다음 씬에는 동일 대청 대사를 반복하지 않는다.
+        if (GameState.I != null) GameState.I.InputLocked = true;
+        ScreenFx.Fade(true, 0.65f);
+        yield return new WaitForSecondsRealtime(0.65f);
+        onCompleted?.Invoke(true);
+    }
+
+    private static IEnumerator SacrificeCrowdClaps(bool inVillage)
+    {
+        MeetingActor[] actors = inVillage ? FindObjectsOfType<MeetingActor>() : Array.Empty<MeetingActor>();
+        var player = inVillage ? FindObjectOfType<PlayerController>() : null;
+        if (player != null)
+        {
+            foreach (var actor in actors)
+            {
+                if (actor == null || actor.HasLeft || actor.IsChief) continue;
+                Vector2 to = player.transform.position - actor.transform.position;
+                Dir dir = Mathf.Abs(to.x) > Mathf.Abs(to.y)
+                    ? (to.x > 0f ? Dir.Right : Dir.Left)
+                    : (to.y > 0f ? Dir.Up : Dir.Down);
+                actor.Face(dir);
+            }
+        }
+
+        ScreenFx.Zoom(true);
+        for (int i = 0; i < 5; i++)
+        {
+            foreach (var actor in actors)
+                if (actor != null && actor.isActiveAndEnabled && !actor.HasLeft && !actor.IsChief)
+                    actor.PlayClapOnce();
+            AudioManager.I?.Play(Sfx.ClapCrowd, 0.75f);
+            ScreenFx.CamShake(ScreenFx.Shake.Normal, 0.16f);
+            yield return new WaitForSecondsRealtime(0.46f);
+        }
+        ScreenFx.Zoom(false);
+    }
+
     // 원본 대본의 실제 대사/독백은 그대로 둔다.
     // 해당 컷에서 그림·효과음으로 표현 가능한 지문만 실제 연출로 치환한다.
-    private IEnumerator PlayScript(string key)
+    private IEnumerator PlayScript(string key, bool hallPlayed = false)
     {
         var lines = DialogueData.getLines(key);
         if (lines == null) yield break;
         var batch = new List<DialogueLine>();
-        foreach (var line in lines)
+        int first = key == "ending_sacrifice" && hallPlayed ? Mathf.Max(0, FindSacrificeDoor(lines)) : 0;
+        for (int index = first; index < lines.Length; index++)
         {
+            var line = lines[index];
             if (line == null) continue;
             string text = line.text ?? "";
             bool harbor = key == "ending_escape" && text.StartsWith("(새벽. 선착장.", StringComparison.Ordinal);
@@ -153,20 +243,16 @@ public class EndingController : MonoBehaviour
             }
             else if (claps)
             {
-                ScreenFx.Zoom(true);
-                // 대본의 다섯 번 박수를 실제 군중 박수와 화면 떨림으로 재생.
-                for (int i = 0; i < 5; i++)
-                {
-                    AudioManager.I?.Play(Sfx.ClapCrowd, 0.75f);
-                    ScreenFx.CamShake(ScreenFx.Shake.Normal, 0.16f);
-                    yield return new WaitForSecondsRealtime(0.46f);
-                }
-                ScreenFx.Zoom(false);
+                // Ending 씬 직접 Play 등 대청 전반부를 재생하지 않은 경우에만 대체 연출.
+                yield return SacrificeCrowdClaps(false);
             }
             else if (door)
             {
-                ScreenFx.Fade(true, 0.65f);
-                yield return new WaitForSecondsRealtime(0.65f);
+                if (!hallPlayed)
+                {
+                    ScreenFx.Fade(true, 0.65f);
+                    yield return new WaitForSecondsRealtime(0.65f);
+                }
                 PlaySceneSfx(doorOpen, 0.85f);
                 AudioManager.I?.PlayAmbience(Sfx.IntroHarbor, 0.7f);
                 yield return new WaitForSecondsRealtime(doorOpen != null ?
@@ -215,7 +301,7 @@ public class EndingController : MonoBehaviour
         sceneSfx.PlayOneShot(clip, volume);
     }
 
-    private IEnumerator Say(DialogueLine[] lines)
+    private static IEnumerator Say(DialogueLine[] lines)
     {
         var ds = DialogueSystem.I;
         if (ds == null)

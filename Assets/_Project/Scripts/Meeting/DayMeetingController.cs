@@ -322,7 +322,7 @@ public class DayMeetingController : MonoBehaviour
                     "day_meeting_sacrifice_player"
                 );
 
-                EndingRouter.Go(EndingType.Sacrifice);
+                yield return EndingRouter.GoSacrificeFromVillage();
 
                 yield break;
             }
