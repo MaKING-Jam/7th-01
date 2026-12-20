@@ -4,13 +4,15 @@
 using UnityEngine;
 
 /// <summary>
-/// Shift+2 설득 단서 5개, Shift+3 마지막 박수, Shift+4 의심 0,
+/// Ctrl+Shift+2 설득 단서 5개(에디터/개발 빌드 전용), Shift+3 마지막 박수, Shift+4 의심 0,
 /// Shift+8 이름 있는 주민 다음 1명 깨우기(정→최→박→한), Shift+9 삼박 마무리.
-/// 빌드에서도 켜 둠 (발표 시연 시간 절약).
+/// 단서 강제 지급은 출시용 빌드에서만 비활성화. 다른 시연 키는 그대로 유지.
 /// </summary>
 public class DebugKeys : MonoBehaviour
 {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
     static readonly string[] PersuadeClues = { "missing_list", "ritual_order", "ledger", "wet_shoes", "diary" };
+#endif
     static readonly string[] NamedVillagers = { "jeong", "choi", "park", "han" };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -26,11 +28,16 @@ public class DebugKeys : MonoBehaviour
         bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
         if (!shift || GameState.I == null) return;
 
-        if (Input.GetKeyDown(KeyCode.Alpha2))
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // 탐색 중 일반 Shift 입력이나 발표용 빠른 진행과 혼동되지 않게 의도적인 조합키만 허용.
+        // 일반 빌드에서는 실제 획득하지 않은 설득 단서가 주입되지 않는다.
+        bool control = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+        if (control && Input.GetKeyDown(KeyCode.Alpha2))
         {
             foreach (var id in PersuadeClues) GameState.I.AddClue(id);
-            Debug.Log("[Debug] Shift+2 설득 단서 5개");
+            Debug.Log("[Debug] Ctrl+Shift+2 설득 단서 5개 강제 지급 (테스트 전용)");
         }
+#endif
         if (Input.GetKeyDown(KeyCode.Alpha3))
         {
             FinalClapController.StartFinal();   // 프리팹이 씬에 없어도 Resources에서 불러와 시작
