@@ -243,7 +243,7 @@ public class FinalClapController : MonoBehaviour
                 // 게이지가 가득 찬 상태에서 박수
                 if (wasFull)
                 {
-                    Finish(EndingType.Sacrifice);
+                    yield return Finish(EndingType.Sacrifice);
 
                     yield break;
                 }
@@ -265,7 +265,7 @@ public class FinalClapController : MonoBehaviour
                 {
                     yield return Collapse();
 
-                    Finish(EndingRouter.EscapeOrHidden());
+                    yield return Finish(EndingRouter.EscapeOrHidden());
 
                     yield break;
                 }
@@ -283,7 +283,7 @@ public class FinalClapController : MonoBehaviour
 
         // 3웨이브 종료 후에도 게이지가 남아 있으면
         // 제물 엔딩
-        Finish(EndingType.Sacrifice);
+        yield return Finish(EndingType.Sacrifice);
     }
 
     /// <summary>이장님 박수. 웨이브마다 횟수·글자 효과가 세진다 (README_data 연출표).</summary>
@@ -536,12 +536,21 @@ public class FinalClapController : MonoBehaviour
         }
     }
 
-    private void Finish(EndingType ending)
+    private IEnumerator Finish(EndingType ending)
     {
         HideShout();
+        Debug.Log($"[FinalClap] 끝 → {ending}");
+        if (ending == EndingType.Sacrifice)
+        {
+            // 게이지만 종료하고, 대청 배우와 플레이어 잠금은 실제 컷씬 전환까지 유지.
+            // IsRunning을 먼저 false로 만들면 DayMeetingController가 대청 주민을 숨긴다.
+            if (root != null) root.SetActive(false);
+            yield return EndingRouter.GoSacrificeFromVillage();
+            yield break;
+        }
+
         if (player != null) player.MovementLocked = false;
         IsRunning = false;
-        Debug.Log($"[FinalClap] 끝 → {ending}");
         EndingRouter.Go(ending);
     }
 

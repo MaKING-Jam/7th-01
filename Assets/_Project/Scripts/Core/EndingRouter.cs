@@ -3,6 +3,7 @@
 //            EndingRouter.Go(EndingRouter.EscapeOrHidden());     (FinalClapController 탈출)
 // 받는 쪽:   switch (EndingRouter.Result) { ... }                (Ending 씬의 EndingController)
 
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -23,28 +24,47 @@ public static class EndingRouter
 
     // 실제 게임에서 전달한 결과와, 에디터에서 Ending 씬만 재생한 경우를 구분한다.
     private static bool hasPendingResult;
+    private static bool sacrificeHallPlayed;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetForPlaySession()
     {
         Result = EndingType.Sacrifice;
         hasPendingResult = false;
+        sacrificeHallPlayed = false;
     }
 
-    public static bool TryConsumeResult(out EndingType type)
+    public static bool TryConsumeResult(out EndingType type) => TryConsumeResult(out type, out _);
+
+    public static bool TryConsumeResult(out EndingType type, out bool hallPlayed)
     {
         type = Result;
+        hallPlayed = hasPendingResult && sacrificeHallPlayed;
         if (!hasPendingResult) return false;
         hasPendingResult = false;
+        sacrificeHallPlayed = false;
         return true;
     }
 
     /// <summary>엔딩을 정하고 Ending 씬으로 이동. Build Settings에 Ending 씬이 있어야 함.</summary>
-    public static void Go(EndingType type)
+    public static void Go(EndingType type) => Go(type, false);
+
+    private static void Go(EndingType type, bool hallPlayed)
     {
         Result = type;
         hasPendingResult = true;
+        sacrificeHallPlayed = type == EndingType.Sacrifice && hallPlayed;
         SceneManager.LoadScene(EndingScene);
+    }
+
+    // 1·2일차 지목 및 마지막 박수 패배 모두 현재 대청을 보존한 채 전반부를 재생.
+    // 호출하는 회의 코루틴이 이 루틴을 기다려야 주민이 먼저 사라지지 않는다.
+    public static IEnumerator GoSacrificeFromVillage()
+    {
+        bool played = false;
+        if (SceneManager.GetActiveScene().name == "Village")
+            yield return EndingController.PlaySacrificeHall(ok => played = ok);
+        Go(EndingType.Sacrifice, played);
     }
 
     /// <summary>
