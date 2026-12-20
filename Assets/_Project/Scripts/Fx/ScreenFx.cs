@@ -40,8 +40,15 @@ public class ScreenFx : MonoBehaviour
     // Pixel Perfect Camera는 Unity·URP 버전마다 네임스페이스가 달라서 이름으로 찾고 값은 리플렉션으로 바꿈
     Component zoomedPpc;
     int baseRefX, baseRefY;
+    Camera zoomCamera;
+    Transform zoomTarget;
+    SpriteRenderer zoomTargetSprite;
+    Coroutine timedZoomRoutine;
 
-    /// <summary>지금 2배 확대 중인지.</summary>
+    // Village HUD를 제외한 실제 게임 영역 중심 (화면 전체의 약 49%, 63%).
+    static readonly Vector2 PlayfieldCenter = new Vector2(0.49f, 0.63f);
+
+    /// <summary>지금 확대 중인지.</summary>
     public static bool IsZoomed => inst != null && inst.zoomedPpc != null;
 
     static ScreenFx Inst
@@ -187,33 +194,88 @@ public class ScreenFx : MonoBehaviour
 
     // ── 확대 ───────────────────────────────────────────────
 
-    /// <summary>
-    /// 2배 확대 켜고 끄기. 대사 fx zoom_player / zoom_headline.
-    /// 카메라가 이미 주인공을 따라가고 있어서 확대하면 주인공 중심이 됨.
-    /// </summary>
+    /// <summary>기존 2배 장면 확대(기사·엔딩 등). 주인공을 추적하지 않는다.</summary>
     public static void Zoom(bool on)
     {
         var fx = Inst;
-        if (on)
-        {
-            if (fx.zoomedPpc != null) return;
-            var cam = Camera.main;
-            var ppc = cam != null ? cam.GetComponent("PixelPerfectCamera") : null;
-            if (ppc == null) { Debug.LogWarning("[ScreenFx] Pixel Perfect Camera 없음 → 확대 건너뜀"); return; }
+        if (!on) { fx.ClearZoom(); return; }
+        if (fx.zoomedPpc == null) fx.BeginZoom(2f, null);
+    }
 
-            fx.zoomedPpc = ppc;
-            fx.baseRefX = GetRef(ppc, "refResolutionX");
-            fx.baseRefY = GetRef(ppc, "refResolutionY");
-            SetRef(ppc, "refResolutionX", fx.baseRefX / 2);   // 480×270 → 240×135 = 정확히 2배
-            SetRef(ppc, "refResolutionY", fx.baseRefY / 2);
-        }
-        else
+    /// <summary>주인공을 HUD 안쪽 게임 화면 중심에 맞춘 2배 확대.</summary>
+    public static void ZoomAtPlayer()
+    {
+        var player = FindObjectOfType<PlayerController>();
+        var fx = Inst;
+        fx.BeginZoom(2f, player != null ? player.transform : null);
+    }
+
+    /// <summary>주변 주민의 방향도 읽을 수 있는 1.5배 클로즈업. 정해진 시간 후 복원.</summary>
+    public static void ZoomAtPlayerFor(PlayerController player, float seconds)
+    {
+        if (player == null) return;
+        var fx = Inst;
+        if (fx.BeginZoom(1.5f, player.transform))
+            fx.timedZoomRoutine = fx.StartCoroutine(fx.EndZoomAfter(seconds));
+    }
+
+    bool BeginZoom(float magnification, Transform target)
+    {
+        ClearZoom();
+        var cam = Camera.main;
+        var ppc = cam != null ? cam.GetComponent("PixelPerfectCamera") : null;
+        if (ppc == null) { Debug.LogWarning("[ScreenFx] Pixel Perfect Camera 없음 → 확대 건너뜀"); return false; }
+
+        baseRefX = GetRef(ppc, "refResolutionX");
+        baseRefY = GetRef(ppc, "refResolutionY");
+        if (baseRefX <= 0 || baseRefY <= 0) return false;
+        zoomedPpc = ppc;
+        zoomCamera = cam;
+        zoomTarget = target;
+        zoomTargetSprite = target != null ? target.GetComponentInChildren<SpriteRenderer>() : null;
+        SetRef(ppc, "refResolutionX", Mathf.RoundToInt(baseRefX / magnification));
+        SetRef(ppc, "refResolutionY", Mathf.RoundToInt(baseRefY / magnification));
+        return true;
+    }
+
+    IEnumerator EndZoomAfter(float seconds)
+    {
+        yield return new WaitForSecondsRealtime(seconds);
+        timedZoomRoutine = null;
+        ClearZoom();
+    }
+
+    void ClearZoom()
+    {
+        if (timedZoomRoutine != null) { StopCoroutine(timedZoomRoutine); timedZoomRoutine = null; }
+        if (zoomedPpc != null)
         {
-            if (fx.zoomedPpc == null) return;
-            SetRef(fx.zoomedPpc, "refResolutionX", fx.baseRefX);
-            SetRef(fx.zoomedPpc, "refResolutionY", fx.baseRefY);
-            fx.zoomedPpc = null;
+            SetRef(zoomedPpc, "refResolutionX", baseRefX);
+            SetRef(zoomedPpc, "refResolutionY", baseRefY);
         }
+        zoomedPpc = null;
+        zoomCamera = null;
+        zoomTarget = null;
+        zoomTargetSprite = null;
+    }
+
+    Vector3 PlayerFocusOffset(Camera cam)
+    {
+        if (cam != zoomCamera || zoomedPpc == null || zoomTarget == null) return Vector3.zero;
+
+        Vector3 center = zoomTargetSprite != null && zoomTargetSprite.sprite != null
+            ? zoomTargetSprite.bounds.center : zoomTarget.position;
+        // 기준 해상도와 PPU 16으로 게임 영역의 중앙에 주인공이 오도록 계산.
+        // UI Canvas는 ScreenSpaceOverlay라서 위치/크기를 변경하지 않는다.
+        float width = GetRef(zoomedPpc, "refResolutionX") * PixelSize;
+        float height = GetRef(zoomedPpc, "refResolutionY") * PixelSize;
+        Vector3 desired = new Vector3(
+            center.x - (PlayfieldCenter.x - 0.5f) * width,
+            center.y - (PlayfieldCenter.y - 0.5f) * height,
+            cam.transform.position.z);
+        desired.x = Mathf.Round(desired.x / PixelSize) * PixelSize;
+        desired.y = Mathf.Round(desired.y / PixelSize) * PixelSize;
+        return desired - cam.transform.position;
     }
 
     static int GetRef(Component c, string prop)
@@ -243,6 +305,7 @@ public class ScreenFx : MonoBehaviour
         RenderPipelineManager.beginCameraRendering -= OnBegin;
         RenderPipelineManager.endCameraRendering -= OnEnd;
         SceneManager.sceneLoaded -= OnSceneLoaded;
+        ClearZoom();
     }
 
     void OnSceneLoaded(Scene s, LoadSceneMode mode)
@@ -252,15 +315,18 @@ public class ScreenFx : MonoBehaviour
         if (fadeImage != null) SetFadeAlpha(0f);
         if (dimRoutine != null) { StopCoroutine(dimRoutine); dimRoutine = null; }
         if (dimImage != null) SetDimAlpha(0f);
-        zoomedPpc = null;
+        ClearZoom();
     }
 
     void OnBegin(ScriptableRenderContext ctx, Camera cam)
     {
-        // 메인 카메라만 흔듦 (UI 전용 카메라 등은 그대로)
-        if (offset == Vector3.zero || cam != Camera.main) return;
-        cam.transform.position += offset;
-        applied = offset;
+        // 메인 카메라만 렌더링 직전에 이동하고 즉시 원복한다.
+        // Village의 Camera/Boundary 충돌체를 게임 진행 중 옮기지 않는다.
+        if (cam != Camera.main) return;
+        Vector3 renderOffset = PlayerFocusOffset(cam) + offset;
+        if (renderOffset == Vector3.zero) return;
+        cam.transform.position += renderOffset;
+        applied = renderOffset;
         appliedCam = cam;
     }
 

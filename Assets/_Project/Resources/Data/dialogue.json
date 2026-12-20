@@ -977,7 +977,7 @@
    "text": "(주민들이 일제히 주인공 쪽을 본다. 한 박자 뒤, 다시 하던 일로)",
    "type": "narration",
    "fx": [
-    "zoom_player"
+    "crowd_look_player"
    ]
   },
   {

@@ -45,6 +45,20 @@ public class DialogueFxBridge : MonoBehaviour
         if (hooked != null) hooked.FxRequested -= OnFx;
     }
 
+    static void LookAtPlayer()
+    {
+        var player = FindObjectOfType<PlayerController>();
+        if (player == null) return;
+
+        const float turnDelay = 0.15f;
+        const float hold = 2.0f;
+        ScreenFx.ZoomAtPlayerFor(player, turnDelay + hold + 0.15f);
+        // 비활성 실내·퇴장 주민은 건드리지 않고, 실제 현재 장면 주민만 돌린다.
+        foreach (var villager in FindObjectsOfType<Villager>())
+            if (villager.gameObject.scene == player.gameObject.scene)
+                villager.LookAtPlayerFor(player.transform, turnDelay, hold);
+    }
+
     void OnFx(string fx)
     {
         switch (fx)
@@ -53,7 +67,8 @@ public class DialogueFxBridge : MonoBehaviour
             case "camshake_strong": ScreenFx.CamShake(ScreenFx.Shake.Strong); break;
             case "fadeout":         ScreenFx.Fade(true); break;
             case "fadein":          ScreenFx.Fade(false); break;
-            case "zoom_player":
+            case "zoom_player":     ScreenFx.ZoomAtPlayer(); break;
+            case "crowd_look_player": LookAtPlayer(); break;
             case "zoom_headline":   ScreenFx.Zoom(true); break;
             case "silence":         AudioManager.I?.StopBgm(); break;   // 다음 BGM은 그 장면 담당이 다시 켬
             case "vignette":        SuspicionScreenFx.PulseVignette(); break;
