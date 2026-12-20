@@ -33,8 +33,30 @@ public class HallCrowd : MonoBehaviour
 
     private void Awake() => I = this;
     private void OnDestroy() { if (I == this) I = null; }
-    private void OnEnable() => GameEvents.VillagerAwakened += OnAwakened;
-    private void OnDisable() => GameEvents.VillagerAwakened -= OnAwakened;
+    private void OnEnable()
+    {
+        GameEvents.VillagerAwakened += OnAwakened;
+        RitualManager.Clapped += OnClapped;
+    }
+
+    private void OnDisable()
+    {
+        GameEvents.VillagerAwakened -= OnAwakened;
+        RitualManager.Clapped -= OnClapped;
+    }
+
+    /// <summary>
+    /// 대청 안 의식(1·2일차 삼박 마무리, 회의 중 의식)에서 "짝" 신호마다 이장님과 주민 전원이 같이 박수.
+    /// 마지막 박수는 따라 치지 않는 게 핵심이라 FinalClapController가 직접 처리 (여기선 건너뜀).
+    /// </summary>
+    private void OnClapped(int index)
+    {
+        if (actorsRoot == null || !actorsRoot.gameObject.activeInHierarchy) return;   // 대청 밖(마을 의식)은 Villager가 처리
+        if (FinalClapController.I != null && FinalClapController.I.IsRunning) return;
+
+        foreach (var a in actors)
+            if (a != null && a.isActiveAndEnabled && !a.HasLeft) a.PlayClapOnce();   // 이장님 포함
+    }
 
     private void Update()
     {
