@@ -9,6 +9,12 @@
   {
    "speaker": "나",
    "portrait": "player",
+   "text": "오늘도 별다른 일 없이 하루가 지나갔다.",
+   "type": "thought"
+  },
+  {
+   "speaker": "나",
+   "portrait": "player",
    "text": "휴직 3주째. 쉬려고 낸 휴직인데, 쉬는 법을 모르겠다.",
    "type": "thought"
   },
