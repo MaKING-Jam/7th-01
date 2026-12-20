@@ -197,7 +197,17 @@ public class FinalClapController : MonoBehaviour
         }
 
         RefreshGauge();
-        SetHallDamage();
+
+        // 보스전 시작 시 기본 배경 유지
+        ScreenFx.SetDim(0f);
+
+        if (hallRenderer != null &&
+            crackFrames != null &&
+            crackFrames.Length > 0 &&
+            crackFrames[0] != null)
+        {
+            hallRenderer.sprite = crackFrames[0];
+        }
 
         yield return Say("final_start");
 
@@ -344,7 +354,6 @@ public class FinalClapController : MonoBehaviour
         if (player != null) player.GetComponent<PlayerAnimation>()?.PlayClap();
         if (gauge < MaxGauge) gauge++;
         RefreshGauge();
-        SetHallDamage();
         Debug.Log($"[FinalClap] 플레이어 박수 → 게이지 {gauge}");
     }
 
@@ -356,9 +365,6 @@ public class FinalClapController : MonoBehaviour
         RefreshGauge();
 
         AudioManager.I?.Play(Sfx.GaugeBreak);
-
-        // 게이지에 맞춰 초상화 균열 및 촛불 연출
-        yield return PlayHallDamage();
 
         // 주민 대사 출력 후 등을 돌림
         yield return SpeakAndTurnAwakened(wave);
@@ -372,7 +378,6 @@ public class FinalClapController : MonoBehaviour
         int order = FollowerClap();
         if (gauge < MaxGauge) gauge++;
         RefreshGauge();
-        SetHallDamage();  // 회복되면 다시 밝아짐
         Debug.Log($"[FinalClap] {(order >= 0 ? VillagerOrder[order] : "주민")} 따라 침 → 게이지 {gauge}");
         yield return FollowLine(order);
     }
@@ -443,11 +448,6 @@ public class FinalClapController : MonoBehaviour
             root.SetActive(false);
         }
 
-        // 마지막 파괴 상태 유지
-        SetHallDamage();
-
-        Collapsed?.Invoke();
-
         MeetingActor chiefActor = chief != null
             ? chief.GetComponent<MeetingActor>()
             : null;
@@ -455,41 +455,99 @@ public class FinalClapController : MonoBehaviour
         DialogueLine[] lines =
             DialogueData.getLines("final_collapse");
 
-        if (lines != null)
+        if (lines != null && lines.Length >= 3)
         {
-            for (int i = 0; i < lines.Length; i++)
+            // 1. 이장님 혼자 느린 박수 두 번
+            for (int i = 0; i < 2; i++)
             {
-                // 기존 붕괴 대사의 첫 두 줄은
-                // 이장님 혼자 느리게 박수 치는 연출
-                if (i < 2)
-                {
-                    chiefActor?.PlayClapOnce();
+                chiefActor?.PlayClapOnce();
 
-                    AudioManager.I?.Play(Sfx.ClapSingle);
-                }
-
-                // 두 번의 느린 박수가 끝나면 붕괴 그림으로 바꾸고 마지막 이장님 대사까지 유지.
-                // 마지막 줄(주민 퇴장)은 원래 대청에서 보여 실제 퇴장 애니메이션으로 연결한다.
-                if (i == 2 && lines.Length > 3)
-                {
-                    var collapseLines = new DialogueLine[lines.Length - 3];
-                    Array.Copy(lines, 2, collapseLines, 0, collapseLines.Length);
-                    bool cutPlayed = false;
-                    yield return MeetingCutsceneOverlay.PlayCollapse(collapseLines, ok => cutPlayed = ok);
-                    if (cutPlayed)
-                    {
-                        i = lines.Length - 2;
-                        continue;
-                    }
-                }
+                AudioManager.I?.Play(Sfx.ClapSingle);
 
                 yield return SayLines(
                     new DialogueLine[] { lines[i] }
                 );
             }
+
+            // 2. 이장님이 주저앉는 대사 출력
+            DialogueSystem ds = DialogueSystem.I;
+
+            if (ds != null)
+            {
+                while (ds.IsPlaying)
+                {
+                    yield return null;
+                }
+
+                ds.PlayLines(
+                    new DialogueLine[] { lines[2] }
+                );
+            }
+
+            // 대사가 표시되면 대청 애니메이션 재생
+            yield return PlayCrack();
+
+            Collapsed?.Invoke();
+
+            // 애니메이션이 끝나고 대사도 끝날 때까지 기다림
+            while (ds != null && ds.IsPlaying)
+            {
+                yield return null;
+            }
+
+            // 3. 기존 이장님 붕괴 컷씬
+            // 마지막 주민 퇴장 대사는 제외
+            int cutCount = lines.Length - 4;
+
+            if (cutCount > 0)
+            {
+                DialogueLine[] collapseLines =
+                    new DialogueLine[cutCount];
+
+                Array.Copy(
+                    lines,
+                    3,
+                    collapseLines,
+                    0,
+                    collapseLines.Length
+                );
+
+                bool cutPlayed = false;
+
+                yield return MeetingCutsceneOverlay.PlayCollapse(
+                    collapseLines,
+                    ok => cutPlayed = ok
+                );
+
+                // 컷씬 재생 실패 시 기존 대사 출력
+                if (!cutPlayed)
+                {
+                    yield return SayLines(collapseLines);
+                }
+            }
+
+            // 4. 원래 대청 화면으로 돌아온 후 주민 퇴장 대사
+            if (lines.Length > 3)
+            {
+                yield return SayLines(
+                    new DialogueLine[]
+                    {
+                    lines[lines.Length - 1]
+                    }
+                );
+            }
+        }
+        else
+        {
+            // 대사 데이터가 누락되어도 배경 연출 진행
+            yield return PlayCrack();
+
+            Collapsed?.Invoke();
+
+            yield return SayLines(lines);
         }
 
-        // 주민 전원 퇴장
+        // 5. 주민 전원 퇴장
         yield return VillagersLeave();
     }
 
@@ -536,18 +594,31 @@ public class FinalClapController : MonoBehaviour
 
     private IEnumerator PlayCrack()
     {
-        if (hallRenderer == null || crackFrames == null || crackFrames.Length == 0)
+        if (hallRenderer == null ||
+            crackFrames == null ||
+            crackFrames.Length == 0)
         {
-            Debug.LogWarning("[FinalClap] 금 가는 연출: hallRenderer 또는 crackFrames 비어 있음 → 건너뜀");
+            Debug.LogWarning("대청 연출 스프라이트 누락");
+
             yield break;
         }
 
-        // 초당 7장, 한 번만 재생하고 마지막 장(_12) 유지
-        float frameTime = 1f / crackFps;
-        foreach (var f in crackFrames)
+        float frameTime = 1f / Mathf.Max(0.01f, crackFps);
+
+        for (int i = 0; i < crackFrames.Length; i++)
         {
-            if (f != null) hallRenderer.sprite = f;
-            yield return new WaitForSeconds(frameTime);
+            if (crackFrames[i] != null)
+            {
+                hallRenderer.sprite = crackFrames[i];
+            }
+
+            // 촛불이 꺼지는 시점에 효과음 재생
+            if (i == 7 || i == 10)
+            {
+                AudioManager.I?.Play(Sfx.CandleOut);
+            }
+
+            yield return new WaitForSecondsRealtime(frameTime);
         }
     }
 
