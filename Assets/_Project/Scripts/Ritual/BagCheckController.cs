@@ -156,7 +156,7 @@ public class BagCheckController : MonoBehaviour
 
         if (lost)
         {
-            GameState.I.AddSuspicion(caughtSuspicion);   // 몇 개를 뺏겨도 한 번만
+            GameState.I.AddSuspicion(caughtSuspicion, "소지품 검사에서 단서를 압수당함");   // 몇 개를 뺏겨도 한 번만
             yield return Say("bagcheck_caught");
         }
         else

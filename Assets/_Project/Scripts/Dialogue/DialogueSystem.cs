@@ -69,6 +69,19 @@ public class DialogueSystem : MonoBehaviour
     private bool UsesEndingCutsceneLayout => gameObject.scene.name == "Ending";
     private const string IdleHint = "목표: 마을을 둘러보고 단서를 찾기\n방향키 이동    Z 대화·조사    Space 박수\nE 인벤토리 선택 모드    방향키 아이템 선택";
     private string tutorialHint;
+
+    // 대화/토론/인벤토리를 덮어쓰지 않는 Village 전용 상태 안내.
+    private sealed class StatusEntry
+    {
+        public string Text;
+        public float Expires;
+    }
+    private readonly List<StatusEntry> statusEntries = new List<StatusEntry>();
+    private const float StatusSeconds = 3.5f;
+    private const int MaxStatusEntries = 3;
+    private GameObject statusRoot;
+    private RectTransform statusPanel;
+    private TMP_Text statusText;
     // 실제 대화/토론은 우선하고, 인벤토리 선택 중인 마을 탐색 HUD만 설명으로 교체한다.
     private string CurrentInventoryDescription
     {
@@ -153,6 +166,7 @@ public class DialogueSystem : MonoBehaviour
         {
             RaisePortraitFrameOrder();
             CreateIdleLocation();
+            CreateStatusNotices();
         }
         ShowIdleHud();
     }
@@ -216,6 +230,11 @@ public class DialogueSystem : MonoBehaviour
 
     private void OnEnable()
     {
+        if (ShowsExplorationHud)
+        {
+            GameEvents.StatusNotice += OnStatusNotice;
+            GameEvents.DayStarted += OnStatusDayStarted;
+        }
         GameEvents.RitualStarted += OnRitualStarted;
         GameEvents.RitualEnded += OnRitualEnded;
         GameEvents.VillagerAwakened += OnVillagerAwakened;
@@ -224,6 +243,9 @@ public class DialogueSystem : MonoBehaviour
 
     private void OnDisable()
     {
+        GameEvents.StatusNotice -= OnStatusNotice;
+        GameEvents.DayStarted -= OnStatusDayStarted;
+        ClearStatusNotices();
         GameEvents.RitualStarted -= OnRitualStarted;
         GameEvents.RitualEnded -= OnRitualEnded;
         GameEvents.VillagerAwakened -= OnVillagerAwakened;
@@ -242,6 +264,7 @@ public class DialogueSystem : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (statusRoot != null) Destroy(statusRoot);
         if(I == this)
         {
             I = null;
@@ -328,6 +351,7 @@ public class DialogueSystem : MonoBehaviour
 
     void Update()
     {
+        UpdateStatusNotices();
         if (hudFadeProgress < 1f)
         {
             hudFadeProgress = Mathf.Clamp01(hudFadeProgress + Time.unscaledDeltaTime / HudFadeSeconds);
@@ -638,6 +662,97 @@ public class DialogueSystem : MonoBehaviour
         rect.anchoredPosition = new Vector2(0f, 1f);
         rect.sizeDelta = new Vector2(-4f, 19f);
         rect.localScale = Vector3.one;
+    }
+
+    // 기존 HUD/대사 Canvas의 구성을 바꾸지 않고, 480×270 게임 디자인 좌표에
+    // 비상호작용 안내 패널을 생성한다. 게임오버와 인트로보다 아래에 렌더링.
+    private void CreateStatusNotices()
+    {
+        statusRoot = new GameObject("[Status Notices]", typeof(RectTransform),
+            typeof(Canvas), typeof(CanvasScaler));
+        statusRoot.layer = 5;
+        var canvas = statusRoot.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 20010;
+        canvas.pixelPerfect = true;
+        var scaler = statusRoot.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(480f, 270f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+
+        var panelObject = new GameObject("Notice Panel", typeof(RectTransform), typeof(Image));
+        panelObject.layer = 5;
+        statusPanel = (RectTransform)panelObject.transform;
+        statusPanel.SetParent(statusRoot.transform, false);
+        statusPanel.anchorMin = statusPanel.anchorMax = new Vector2(0.5f, 0.5f);
+        statusPanel.pivot = new Vector2(0.5f, 1f);
+        statusPanel.anchoredPosition = new Vector2(0f, 124f);
+        statusPanel.sizeDelta = new Vector2(280f, 24f);
+        var background = panelObject.GetComponent<Image>();
+        background.color = new Color32(20, 28, 41, 235);
+        background.raycastTarget = false;
+
+        var label = new GameObject("Notice Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+        label.layer = 5;
+        var rect = (RectTransform)label.transform;
+        rect.SetParent(statusPanel, false);
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = new Vector2(7f, 3f);
+        rect.offsetMax = new Vector2(-7f, -3f);
+        statusText = label.GetComponent<TextMeshProUGUI>();
+        statusText.font = bodyText.font;
+        statusText.fontSize = 10f;
+        statusText.enableAutoSizing = false;
+        statusText.enableWordWrapping = false;
+        statusText.overflowMode = TextOverflowModes.Ellipsis;
+        statusText.richText = true;
+        statusText.color = GameTextPalette.White;
+        statusText.alignment = TextAlignmentOptions.TopLeft;
+        statusText.lineSpacing = 2f;
+        statusText.raycastTarget = false;
+        panelObject.SetActive(false);
+    }
+
+    private void OnStatusNotice(string value, string reason, bool warning)
+    {
+        if (statusPanel == null || statusText == null) return;
+        string color = ColorUtility.ToHtmlStringRGB(warning ?
+            (Color)GameTextPalette.Red : (Color)GameTextPalette.LightBlueGray);
+        statusEntries.Add(new StatusEntry
+        {
+            Text = $"<color=#{color}>{value}</color>  ·  {reason}",
+            Expires = Time.unscaledTime + StatusSeconds
+        });
+
+        // 한 박수에서 방향 실패와 이동 위반이 동시에 발생해도 각각 표시.
+        if (statusEntries.Count > MaxStatusEntries) statusEntries.RemoveAt(0);
+        RefreshStatusNotices();
+    }
+
+    private void UpdateStatusNotices()
+    {
+        if (statusEntries.Count == 0) return;
+        if (statusEntries.RemoveAll(entry => Time.unscaledTime >= entry.Expires) > 0)
+            RefreshStatusNotices();
+    }
+
+    private void OnStatusDayStarted(int day) => ClearStatusNotices();
+
+    private void ClearStatusNotices()
+    {
+        statusEntries.Clear();
+        RefreshStatusNotices();
+    }
+
+    private void RefreshStatusNotices()
+    {
+        if (statusPanel == null || statusText == null) return;
+        bool hasNotice = statusEntries.Count > 0;
+        statusPanel.gameObject.SetActive(hasNotice);
+        if (!hasNotice) return;
+        statusPanel.sizeDelta = new Vector2(280f, 8f + 16f * statusEntries.Count);
+        statusText.text = string.Join("\n", statusEntries.Select(entry => entry.Text));
     }
 
     private void ShowIdleHud()

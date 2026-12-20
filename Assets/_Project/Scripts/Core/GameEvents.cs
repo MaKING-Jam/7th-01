@@ -13,6 +13,7 @@ public static class GameEvents
     public static event Action<Landmark> RitualStarted;   // 의식 시작, 바라볼 장소 (B가 쏨)
     public static event Action<bool>     RitualEnded;     // 성공 여부 (B가 쏨)
     public static event Action<int>      SuspicionChanged;// 새 의심 값 0~100 (GameState가 쏨)
+    public static event Action<string, string, bool> StatusNotice; // 값, 이유, 경고 여부 (일시적 HUD)
     public static event Action<string>   ClueCollected;   // 설득 단서 ID (GameState가 쏨)
     public static event Action<string>   VillagerAwakened;// 주민 ID (GameState가 쏨)
     public static event Action           Caught;          // 의심 100 (GameState가 쏨)
@@ -23,6 +24,8 @@ public static class GameEvents
     public static void RaiseRitualStarted(Landmark l)    => RitualStarted?.Invoke(l);
     public static void RaiseRitualEnded(bool success)    => RitualEnded?.Invoke(success);
     public static void RaiseSuspicionChanged(int value)  => SuspicionChanged?.Invoke(value);
+    public static void RaiseStatusNotice(string value, string reason, bool warning) =>
+        StatusNotice?.Invoke(value, reason, warning);
     public static void RaiseClueCollected(string id)     => ClueCollected?.Invoke(id);
     public static void RaiseVillagerAwakened(string id)  => VillagerAwakened?.Invoke(id);
     public static void RaiseCaught()                     => Caught?.Invoke();

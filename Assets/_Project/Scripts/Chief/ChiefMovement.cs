@@ -428,7 +428,7 @@ public sealed class ChiefMovement : MonoBehaviour
 
             houseTalkPlaying = false;
             houseTalkCompleted++;
-            gs.ConsumeTime(HouseTalkPenaltySeconds);
+            gs.DelayForChiefTalk(HouseTalkPenaltySeconds);
             Debug.Log($"[Chief] 집 안 대화 {houseTalkCompleted}/{HouseTalkGroups} 완료 (-15초)");
 
             if (houseTalkCompleted == HouseTalkGroups)

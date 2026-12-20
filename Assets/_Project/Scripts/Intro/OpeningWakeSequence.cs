@@ -352,8 +352,8 @@ public sealed class OpeningWakeSequence : MonoBehaviour
             guideDirection = direction;
             guideRitual = true;
             FaceGuide(direction);
-            dialogueSystem.SetTutorialHint("박수 연습: " + DirectionLabel(direction) +
-                " 방향키를 짧게 누르세요.\nSpace 한 번 눌러 박수 · 실패해도 괜찮아요");
+            // 정답 방향을 글자로 알려주지 않고 정 씨/주민의 실제 시선으로 판단하게 한다.
+            dialogueSystem.SetTutorialHint("정 씨와 주민들이 바라보는 방향을 보세요.\n방향키 짧게 · Space 한 번 · 연습 6초");
             while (!finished && ritual != null && ritual.IsActive)
                 yield return null;
 
@@ -386,17 +386,6 @@ public sealed class OpeningWakeSequence : MonoBehaviour
         }
         DestroyTemporaryJeong();
         yield return PlayScript("explore_start");
-    }
-
-    private static string DirectionLabel(Dir direction)
-    {
-        switch (direction)
-        {
-            case Dir.Up: return "위";
-            case Dir.Down: return "아래";
-            case Dir.Left: return "왼쪽";
-            default: return "오른쪽";
-        }
     }
 
     private void FaceGuide(Dir direction)

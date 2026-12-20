@@ -146,7 +146,7 @@ public class RitualManager : MonoBehaviour
                     ?.PlayClap();
             }
 
-            GameState.I.AddSuspicion(offbeatDelta);
+            GameState.I.AddSuspicion(offbeatDelta, "의식이 없을 때 박수를 침");
 
             Debug.Log($"[Ritual] 의식 밖 박수 +{offbeatDelta}");
         }
@@ -259,8 +259,11 @@ public class RitualManager : MonoBehaviour
         bool success = gs != null && player != null && presses == 3 && !wrongDirection;
         if (gs != null)
         {
-            gs.AddSuspicion(success ? successDelta : failDelta);
-            if (moved) gs.AddSuspicion(moveDelta);
+            string reason = success ? "삼박 성공" :
+                wrongDirection && presses < 3 ? "삼박 방향 오류 및 횟수 부족" :
+                wrongDirection ? "이장님이 아닌 방향으로 박수" : "삼박 횟수 부족";
+            gs.AddSuspicion(success ? successDelta : failDelta, reason);
+            if (moved) gs.AddSuspicion(moveDelta, "의식 중 이동함");
         }
         IsActive = false;
         GameEvents.RaiseRitualEnded(success);
@@ -285,6 +288,7 @@ public class RitualManager : MonoBehaviour
 
         bool judged = false;
         bool success = false;
+        bool wrongDirection = false;
         bool moved = false;
         int nextClap = 0;
         float practiceWindow = guidedTutorial ? Mathf.Max(responseTime, OpeningPracticeSeconds) : responseTime;
@@ -317,6 +321,7 @@ public class RitualManager : MonoBehaviour
 
                 judged = true;
                 success = player.Facing == correct;
+                wrongDirection = !success;
             }
 
             // 길게 눌러 실제로 움직였는지 (짧게 누르면 회전만 → A가 처리)
@@ -334,15 +339,15 @@ public class RitualManager : MonoBehaviour
         {
             if (success)
             {
-                GameState.I.AddSuspicion(successDelta);
+                GameState.I.AddSuspicion(successDelta, "올바른 방향으로 박수 성공");
             }
             else
             {
-                GameState.I.AddSuspicion(failDelta);
+                GameState.I.AddSuspicion(failDelta, wrongDirection ? "다른 방향으로 박수를 침" : "박수 타이밍을 놓침");
                 GameState.I.MarkRitualMissed();
             }
 
-            if (moved) GameState.I.AddSuspicion(moveDelta);
+            if (moved) GameState.I.AddSuspicion(moveDelta, "의식 중 이동함");
         }
 
         Debug.Log($"[Ritual] {target.Landmark} 정답 {correct} / 바라본 방향 {player.Facing} → " +
