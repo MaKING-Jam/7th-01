@@ -68,7 +68,7 @@ public class MapTransitionManager : MonoBehaviour
         if (player.GetComponent<Rigidbody2D>() == null)
             return false;
 
-        StartCoroutine(TransitionRoutine(player, destinationArea, destinationPosition, spawnPoint, onBlack));
+        StartCoroutine(TransitionRoutine(player, destinationArea, destinationPosition, spawnPoint, onBlack, meetingTransition));
         return true;
     }
 
@@ -95,13 +95,15 @@ public class MapTransitionManager : MonoBehaviour
         return true;
     }
 
-    private IEnumerator TransitionRoutine(PlayerController player, GameObject destinationArea, Vector2 destinationPosition, Transform spawnPoint, System.Action onBlack)
+    private IEnumerator TransitionRoutine(PlayerController player, GameObject destinationArea, Vector2 destinationPosition, Transform spawnPoint, System.Action onBlack, bool meetingTransition)
     {
         isTransitioning = true;
         GameState.I.InputLocked = true;
         fadePanel.blocksRaycasts = true;
 
-        yield return StartCoroutine(Fade(0f, 1f));
+        // 대청 회의 전환만 길게: 일반 문 출입의 빠른 페이드는 그대로 유지.
+        float duration = meetingTransition ? Mathf.Max(fadeDuration, 0.85f) : fadeDuration;
+        yield return StartCoroutine(Fade(0f, 1f, duration, meetingTransition));
 
         // 콜백 쪽의 연출 오류 때문에 입력/암전 잠금이 영구히 남지 않게 처리.
         try { onBlack?.Invoke(); }
@@ -141,22 +143,26 @@ public class MapTransitionManager : MonoBehaviour
 
         Physics2D.SyncTransforms();
 
-        yield return StartCoroutine(Fade(1f, 0f));
+        // 이동 직후 카메라가 목적지에 정착할 시간을 확보하고 밝아지게 한다.
+        if (meetingTransition) yield return new WaitForSecondsRealtime(0.25f);
+        yield return StartCoroutine(Fade(1f, 0f, duration, meetingTransition));
 
         fadePanel.blocksRaycasts = false;
         GameState.I.InputLocked = false;
         isTransitioning = false;
     }
 
-    private IEnumerator Fade(float start, float end)
+    private IEnumerator Fade(float start, float end, float duration, bool smooth)
     {
         float elapsed = 0f;
 
-        while (elapsed < fadeDuration)
+        while (elapsed < duration)
         {
             elapsed += Time.unscaledDeltaTime;
 
-            fadePanel.alpha = Mathf.Lerp(start, end, Mathf.Clamp01(elapsed / fadeDuration));
+            float progress = Mathf.Clamp01(elapsed / duration);
+            if (smooth) progress = Mathf.SmoothStep(0f, 1f, progress);
+            fadePanel.alpha = Mathf.Lerp(start, end, progress);
 
             yield return null;
         }

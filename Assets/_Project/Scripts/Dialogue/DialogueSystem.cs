@@ -523,7 +523,7 @@ public class DialogueSystem : MonoBehaviour
         ApplyTextEffects(line);
 
         Canvas.ForceUpdateCanvases();
-        DialoguePagination.Build(bodyText, line.text, linePages);
+        DialoguePagination.Build(bodyText, string.IsNullOrEmpty(line.displayText) ? line.text : line.displayText, linePages);
         pageCount = linePages.Count;
 
         ShowPage(1);

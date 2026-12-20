@@ -9,6 +9,8 @@ public class DialogueLine
     public string speaker;
     public string portrait;
     public string text;
+    // 실제 연출용 원문(text)이 필요할 때 대사창에만 사용할 자연스러운 문장.
+    public string displayText;
     public string type;
     public string[] fx;
 }

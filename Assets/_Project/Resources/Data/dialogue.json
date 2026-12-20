@@ -164,6 +164,7 @@
    "speaker": "",
    "portrait": null,
    "text": "(문이 열리고 정 씨가 국그릇을 들고 들어온다)",
+   "displayText": "문이 열리고 정 씨가 국그릇을 들고 들어온다.",
    "type": "narration"
   },
   {
@@ -273,7 +274,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "탐색 중에는 신도들이 세 번 박수를 치는 동안(3초), 올바른 방향을 보고 Space를 한 번만 누르면 돼요. 연습은 6초이고 실패해도 괜찮아요.",
+   "text": "탐색 중에는 신도들이 세 번 박수를 치는 3초 동안, 올바른 방향을 보고 Space를 한 번만 누르면 돼요. 연습은 6초이고 실패해도 괜찮아요.",
    "type": "system"
   }
  ],
@@ -595,7 +596,7 @@
   {
    "speaker": "이장님",
    "portrait": "chief",
-   "text": "(멀리서) 오늘 울림이 좋네요.",
+   "text": "오늘 울림이 좋네요.",
    "type": "line"
   }
  ],
@@ -603,7 +604,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(근처 주민 한 명이 박수를 치던 채로 고개만 천천히 돌린다)",
+   "text": "근처 주민 한 명이 박수를 치다가 천천히 나를 바라본다.",
    "type": "narration"
   }
  ],
@@ -619,7 +620,7 @@
   {
    "speaker": "주민들",
    "portrait": null,
-   "text": "(동시에) 외지인.",
+   "text": "외지인.",
    "type": "line",
    "fx": [
     "red",
@@ -640,7 +641,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(멀리서 종소리)",
+   "text": "종소리가 세 번 울린다.",
    "type": "narration",
    "fx": [
     "silence"
@@ -649,17 +650,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(화면이 어두워졌다가 대청으로)",
-   "type": "narration",
-   "fx": [
-    "fadeout",
-    "fadein"
-   ]
-  },
-  {
-   "speaker": "",
-   "portrait": null,
-   "text": "(주민들이 대청에 둘러앉아 있다. 벽에는 웃는 이장님 초상화)",
+   "text": "주민들이 대청에 둘러앉아 있다. 벽에는 웃고 있는 이장님의 초상화가 걸려 있다.",
    "type": "narration"
   }
  ],
@@ -699,13 +690,13 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(주민들이 서로 눈치를 본다)",
+   "text": "주민들이 서로의 눈치를 살핀다.",
    "type": "narration"
   },
   {
    "speaker": "이장님",
    "portrait": "chief",
-   "text": "괜찮아요. 내일 더 크게 치면 되니까요. (웃는다) …그렇죠?",
+   "text": "괜찮아요. 내일 더 크게 치면 되니까요. …그렇죠?",
    "type": "line",
    "fx": [
     "slow",
@@ -729,25 +720,25 @@
   {
    "speaker": "이장님",
    "portrait": "chief",
-   "text": "(주민 한 명을 가리키며) 형제님. 축하해요. 내일 새벽 배로 나가시면 됩니다.",
+   "text": "형제님. 축하해요. 내일 새벽 배로 나가시면 됩니다.",
    "type": "line"
   },
   {
    "speaker": "박 씨",
    "portrait": "park",
-   "text": "(제일 먼저, 크게 박수를 치며) 축하해요!",
+   "text": "축하해요!",
    "type": "line"
   },
   {
    "speaker": "",
    "portrait": null,
-   "text": "(주민들이 따라 박수를 친다. 지목된 주민은 눈 감고 웃은 채 이장님을 따라 집 안쪽으로 들어간다)",
+   "text": "주민들이 따라 박수를 친다. 지목된 주민은 눈을 감고 웃으며 이장님을 따라 집 안쪽으로 들어간다.",
    "type": "narration"
   },
   {
    "speaker": "",
    "portrait": null,
-   "text": "(최 씨가 박수를 치면서, 입술로 무언가를 조용히 되뇐다)",
+   "text": "최 씨가 박수를 치며 무언가를 조용히 되뇐다.",
    "type": "narration"
   },
   {
@@ -767,13 +758,13 @@
   {
    "speaker": "한 씨",
    "portrait": "han",
-   "text": "(작게) …연락이요? 여긴 전화도 안 되는데.",
+   "text": "…연락이요? 여긴 전화도 안 되는데.",
    "type": "line"
   },
   {
    "speaker": "이장님",
    "portrait": "chief",
-   "text": "(한 씨를 바라보며 웃는다) 한 형제님, 방금 뭐라고 하셨죠?",
+   "text": "한 형제님, 방금 뭐라고 하셨죠?",
    "type": "line",
    "fx": [
     "slow"
@@ -788,19 +779,19 @@
   {
    "speaker": "이장님",
    "portrait": "chief",
-   "text": "오늘도 좋은 소식이 있어요. (주민 한 명을 가리키며) 자매님. 축하해요. 내일 새벽 배로 나가시면 됩니다.",
+   "text": "오늘도 좋은 소식이 있어요. 자매님. 축하해요. 내일 새벽 배로 나가시면 됩니다.",
    "type": "line"
   },
   {
    "speaker": "",
    "portrait": null,
-   "text": "(주민들이 박수를 친다. 지목된 주민이 이장님을 따라 들어간다)",
+   "text": "주민들이 박수를 친다. 지목된 주민은 이장님을 따라 안으로 들어간다.",
    "type": "narration"
   },
   {
    "speaker": "정 씨",
    "portrait": "jeong",
-   "text": "(박수를 치며, 주인공 쪽은 보지 않고) …잘됐네요.",
+   "text": "…잘됐네요.",
    "type": "line"
   },
   {
@@ -820,7 +811,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(이장님이 천천히 손을 든다. 주민들의 고개가 손끝을 따라 돌아간다)",
+   "text": "이장님이 천천히 손을 든다. 주민들의 시선이 그 손끝을 따라 움직인다.",
    "type": "narration",
    "fx": [
     "silence"
@@ -829,7 +820,7 @@
   {
    "speaker": "이장님",
    "portrait": "chief",
-   "text": "(주인공을 가리키며) 당신이에요.",
+   "text": "당신이에요.",
    "type": "line",
    "fx": [
     "big",
@@ -863,7 +854,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(광장 옆 빈집에서 눈을 뜬다. 광장에 나가 보니 어제 지목된 주민이 일하던 자리가 비어 있다)",
+   "text": "아침이 밝았다. 광장에 나가 보니 어제 지목된 주민이 일하던 자리가 비어 있다.",
    "type": "narration"
   },
   {
@@ -883,7 +874,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(또 한 자리가 비어 있다)",
+   "text": "광장에는 또 한 자리가 비어 있다.",
    "type": "narration"
   },
   {
@@ -942,7 +933,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(이장님이 가방을 훑어본다)",
+   "text": "이장님이 가방 안을 살핀다.",
    "type": "narration"
   },
   {
@@ -956,7 +947,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(배경음이 끊기고, 멀리서 종소리)",
+   "text": "종소리가 세 번 울린다.",
    "type": "narration",
    "fx": [
     "silence"
@@ -965,7 +956,7 @@
   {
    "speaker": "이장님",
    "portrait": "chief",
-   "text": "(마을 전체에) 마을 여러분. 오늘 밤, 회의를 열겠습니다.",
+   "text": "마을 여러분. 오늘 밤, 회의를 열겠습니다.",
    "type": "line"
   },
   {
@@ -980,7 +971,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(주민들이 일제히 주인공 쪽을 본다. 한 박자 뒤, 다시 하던 일로)",
+   "text": "주민들이 일제히 나를 바라본다. 잠시 후 아무 일도 없었다는 듯 다시 하던 일로 돌아간다.",
    "type": "narration",
    "fx": [
     "crowd_look_player"
@@ -995,7 +986,7 @@
   {
    "speaker": "정 씨",
    "portrait": "jeong",
-   "text": "(지나가며, 작게) 회의 땐 말 한마디 한마디 조심해요. 거기선 박수가… 판결이에요.",
+   "text": "회의 땐 말 한마디 한마디 조심해요. 거기선 박수가… 판결이에요.",
    "type": "line"
   },
   {
@@ -1009,7 +1000,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(주민 4명이 둘러앉아 있다. 벽에는 웃는 이장님 초상화)",
+   "text": "주민들이 대청에 둘러앉아 있다. 벽에는 웃고 있는 이장님의 초상화가 걸려 있다.",
    "type": "narration"
   },
   {
@@ -1053,7 +1044,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(주민들이 박수를 치던 채로 고개만 돌려 주인공을 본다)",
+   "text": "박수를 치던 주민들이 고개를 돌려 나를 바라본다.",
    "type": "narration",
    "fx": [
     "crowd_stare_player"
@@ -1072,7 +1063,7 @@
   {
    "speaker": "이장님",
    "portrait": "chief",
-   "text": "(주인공을 가리키며) 외지인은 저자다.",
+   "text": "외지인은 저자다.",
    "type": "line"
   },
   {
@@ -1106,7 +1097,7 @@
    {
     "speaker": "정 씨",
     "portrait": "jeong",
-    "text": "(작게) …이제 안 웃을래요.",
+    "text": "…이제 안 웃을래요.",
     "type": "line"
    }
   ],
@@ -1125,22 +1116,21 @@
     "text": "3년 만에 처음으로 손이 가볍네요.",
     "type": "line"
    }
+  ],
+  [
+   {
+    "speaker": "한 씨",
+    "portrait": "han",
+    "text": "…저도 이제 집에 가고 싶어요.",
+    "type": "line"
+   }
   ]
  ],
-  [
-    {
-      "speaker": "한 씨",
-      "portrait": "han",
-      "text": "…저도 이제 집에 가고 싶어요.",
-      "type": "line"
-    }
-  ]
-],
  "final_han_clap": [
   {
    "speaker": "",
    "portrait": null,
-   "text": "(한 씨만 따라 박수를 친다. 아직 무서운 것이다)",
+   "text": "한 씨만 따라 박수를 친다. 아직 두려운 모양이다.",
    "type": "narration"
   }
  ],
@@ -1148,7 +1138,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(내 박수 소리가 정적 속에 크게 울린다)",
+   "text": "정적 속에서 내 박수 소리만 크게 울린다.",
    "type": "narration"
   },
   {
@@ -1162,7 +1152,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(정적. 이장님 혼자 느릿하게) …짝.",
+   "text": "정적 속에서 이장님 혼자 박수를 친다. …짝.",
    "type": "narration",
    "fx": [
     "small",
@@ -1172,13 +1162,13 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(한참 뒤) ……짝.",
+   "text": "한참이 지나서야 다시 박수 소리가 들린다. ……짝.",
    "type": "narration"
   },
   {
    "speaker": "",
    "portrait": null,
-   "text": "(이장님이 손을 내리고 그 자리에 주저앉는다)",
+   "text": "이장님은 손을 내리고 그 자리에 주저앉는다.",
    "type": "narration"
   },
   {
@@ -1196,7 +1186,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(아무도 대답하지 않는다. 주민들이 하나둘 일어나 대청 밖으로 나간다)",
+   "text": "아무도 대답하지 않는다. 주민들이 하나둘 일어나 대청 밖으로 나간다.",
    "type": "narration"
   }
  ],
@@ -1210,7 +1200,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(주민들이 광장에 흩어져 있다. 처음으로 모두 제각각 다른 곳을 본다)",
+   "text": "광장에 흩어진 주민들이 처음으로 저마다 다른 곳을 바라본다.",
    "type": "narration"
   },
   {
@@ -1228,7 +1218,7 @@
   {
    "speaker": "박 씨",
    "portrait": "park",
-   "text": "(동기의 손목시계를 꼭 쥐고) …이거, 주인한테 돌려줄 거예요.",
+   "text": "…이 손목시계, 주인한테 돌려줄 거예요.",
    "type": "line"
   },
   {
@@ -1241,12 +1231,13 @@
    "speaker": "",
    "portrait": null,
    "text": "(배 위. 주인공이 섬을 돌아본다)",
+   "displayText": "배 위에서 나는 멀어지는 섬을 돌아본다.",
    "type": "narration"
   },
   {
    "speaker": "",
    "portrait": null,
-   "text": "(이장님 집 앞, 이장님이 혼자 단상에 앉아 있다. 손을 무릎에 올린 채)",
+   "text": "이장님은 집 앞 단상에 홀로 앉아 두 손을 무릎에 올려놓고 있다.",
    "type": "narration"
   },
   {
@@ -1362,6 +1353,7 @@
    "speaker": "",
    "portrait": null,
    "text": "(다음 날 아침, 광장 옆 빈집. 정 씨가 새로 끌려온 사람한테 국그릇을 내민다)",
+   "displayText": "다음 날 아침, 광장 옆 빈집에서 정 씨가 새로 끌려온 사람에게 국그릇을 내민다.",
    "type": "narration"
   },
   {
@@ -1387,7 +1379,7 @@
   {
    "speaker": "",
    "portrait": null,
-   "text": "(주민 전원이 박수를 멈추고, 동시에 주인공을 본다)",
+   "text": "주민들이 일제히 박수를 멈추고 나를 바라본다.",
    "type": "narration"
   },
   {
