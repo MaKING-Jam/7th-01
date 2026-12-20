@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 643d77f96f484508992750d2452785c3, type: 3}
+  m_Name: MeetingCutsceneArt
+  m_EditorClassIdentifier: 
+  objection: {fileID: 21300000, guid: 5545905995684ad1b8c00124beb83aff, type: 3}
+  collapse: {fileID: 21300000, guid: fccba880f3f74e66bf2d5c50a382f635, type: 3}
+  dialogueFrame: {fileID: 21300000, guid: 019b4e1d5e08bf64ab08d5559791f1dd, type: 3}
+  font: {fileID: 11400000, guid: ad560ddf76053e7418cbd4e15082427b, type: 2}

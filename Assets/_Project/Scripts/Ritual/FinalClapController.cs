@@ -468,6 +468,21 @@ public class FinalClapController : MonoBehaviour
                     AudioManager.I?.Play(Sfx.ClapSingle);
                 }
 
+                // 두 번의 느린 박수가 끝나면 붕괴 그림으로 바꾸고 마지막 이장님 대사까지 유지.
+                // 마지막 줄(주민 퇴장)은 원래 대청에서 보여 실제 퇴장 애니메이션으로 연결한다.
+                if (i == 2 && lines.Length > 3)
+                {
+                    var collapseLines = new DialogueLine[lines.Length - 3];
+                    Array.Copy(lines, 2, collapseLines, 0, collapseLines.Length);
+                    bool cutPlayed = false;
+                    yield return MeetingCutsceneOverlay.PlayCollapse(collapseLines, ok => cutPlayed = ok);
+                    if (cutPlayed)
+                    {
+                        i = lines.Length - 2;
+                        continue;
+                    }
+                }
+
                 yield return SayLines(
                     new DialogueLine[] { lines[i] }
                 );

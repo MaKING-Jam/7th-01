@@ -64,7 +64,10 @@ public class DialogueFxBridge : MonoBehaviour
             case "zoom_headline":   ScreenFx.Zoom(true); break;
             case "silence":         AudioManager.I?.StopBgm(); break;   // 다음 BGM은 그 장면 담당이 다시 켬
             case "vignette":        SuspicionScreenFx.PulseVignette(); break;
-            case "objection":       AudioManager.I?.Play(Sfx.Objection); break;   // FX_objection 그림은 대화창(A)
+            case "objection":
+                StartCoroutine(MeetingCutsceneOverlay.PlayObjection());
+                AudioManager.I?.Play(Sfx.Objection);
+                break;
             case "awaken":          AudioManager.I?.Play(Sfx.Awaken); break;      // 초상화 반전은 대화창(A)
             // shake·big·small·slow·red는 글자 효과 → A 대화창
         }
