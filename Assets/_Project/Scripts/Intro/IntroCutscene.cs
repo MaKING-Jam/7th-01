@@ -95,6 +95,13 @@ public sealed class IntroCutscene : MonoBehaviour
         if (!scene.IsValid() || scene.name != "Village" || scene.handle == handledVillage)
             return;
 
+        // 1일차 재시도 역시 탐색 시작 지점으로 복귀하므로 인트로/안내는 재생하지 않는다.
+        if (GameState.I != null && GameState.I.DayRetryInProgress)
+        {
+            handledVillage = scene.handle;
+            return;
+        }
+
         if (instance != null)
         {
             handledVillage = scene.handle;

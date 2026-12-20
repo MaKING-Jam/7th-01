@@ -4,21 +4,20 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 의심 100 → 감은 눈 + 붙잡혔다 화면으로 페이드인 → 다시 하기 →
-/// 뜬 눈으로 즉시 전환 → 2초 정지 → 암전 중 기존 체크포인트 복귀 → 페이드인.
+/// 뜬 눈으로 즉시 전환 → 2초 정지 → 암전 중 해당 일차 시작 상태 복귀 → 페이드인.
 /// </summary>
 [DefaultExecutionOrder(100)]
 public class GameOverController : MonoBehaviour
 {
     [SerializeField] private GameObject panel;
-    [SerializeField] private int resetSuspicion = 50;
     [SerializeField] private float fadeSeconds = 0.65f;
     [SerializeField] private float openedEyesSeconds = 2f;
 
-    private PlayerController player;
-    private Vector2 startPosition;
+    private bool reloadStarted;
     private bool showing;
     private bool ready;
     private CanvasGroup panelGroup;
@@ -45,12 +44,6 @@ public class GameOverController : MonoBehaviour
         panel.SetActive(false);
     }
 
-    private void Start()
-    {
-        player = FindObjectOfType<PlayerController>();
-        if (player != null) startPosition = player.transform.position;
-    }
-
     private void OnEnable()
     {
         GameEvents.Caught += OnCaught;
@@ -64,7 +57,7 @@ public class GameOverController : MonoBehaviour
         StopAllCoroutines();
         showing = ready = false;
         if (panel != null) panel.SetActive(false);
-        if (state != null) state.InputLocked = false;
+        if (state != null && !reloadStarted) state.EndDayRetry();
     }
 
     private static RectTransform CreateRect(string name, Transform parent)
@@ -186,7 +179,8 @@ public class GameOverController : MonoBehaviour
         state = GameState.I;
         showing = true;
         ready = false;
-        state.InputLocked = true;
+        reloadStarted = false;
+        state.BeginDayRetry();
 
         artwork.SetActive(true);
         background.sprite = closedEyes != null ? closedEyes : openedEyes;
@@ -236,17 +230,21 @@ public class GameOverController : MonoBehaviour
         yield return new WaitForSecondsRealtime(Mathf.Max(0f, openedEyesSeconds));
         yield return Fade(0f, 1f, value => black.color = new Color(0f, 0f, 0f, value));
 
-        // 완전히 암전된 시점에만 기존 복귀 위치/의심도를 갱신한다.
-        RestoreCheckpoint();
-        artwork.SetActive(false);
-        // 패널 자체가 검정이므로 이 시점에 암전용 레이어를 지워도 번쩍이지 않는다.
-        black.color = Color.clear;
-        yield return Fade(1f, 0f, value => panelGroup.alpha = value);
+        // 대화/회의/토론/의식의 코루틴과 맵/NPC 상태를 전부 초기화하려고
+        // Village를 새로 로드한다. GameState는 씬을 넘겨 유지되는 체크포인트를 복구한다.
+        if (state == null || !state.RestoreDayStart())
+        {
+            Debug.LogError("[DayRetry] 일차 시작 상태가 저장되지 않았습니다.");
+            if (state != null) state.EndDayRetry();
+            showing = false;
+            panel.SetActive(false);
+            yield break;
+        }
 
-        showing = false;
-        panel.SetActive(false);
-        if (state != null) state.InputLocked = false;
-        state = null;
+        reloadStarted = true;
+        // 이 컴포넌트는 씬과 함께 제거된다. 별도 검은 화면과 코루틴은
+        // DontDestroyOnLoad인 GameState에 맡겨 로딩 전후 페이드가 끊기지 않도록 한다.
+        state.StartCoroutine(ReloadDay(state, Mathf.Max(0.01f, fadeSeconds)));
     }
 
     private IEnumerator Fade(float from, float to, System.Action<float> apply)
@@ -263,23 +261,44 @@ public class GameOverController : MonoBehaviour
         apply(to);
     }
 
-    private void RestoreCheckpoint()
+    private static IEnumerator ReloadDay(GameState gs, float seconds)
     {
-        if (state == null) return;
-        // 원래 토론 중 재시도는 대청 안에서 그대로 진행하는 규칙을 유지한다.
-        bool inDebate = state.Day == 3 && DayMeetingController.I != null &&
-            DayMeetingController.I.IsRunning;
-        if (player != null && !inDebate)
+        var root = new GameObject("[DayRetryFade]", typeof(RectTransform), typeof(Canvas));
+        root.layer = 5;
+        DontDestroyOnLoad(root);
+        var canvas = root.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 32767;
+        var overlay = CreateImage("Black", root.transform, null);
+        overlay.color = Color.black;
+        overlay.raycastTarget = true;
+
+        AudioManager.I?.SetWalking(false);
+        AudioManager.I?.StopAmbience(0f);
+        AudioManager.I?.StopBgm();
+
+        // sceneLoaded는 Awake/OnEnable 이후, Start 이전에 호출된다. 주민의 배회 기준점도
+        // 복원된 맵 좌표를 기준으로 초기화하도록 이 시점에 플레이어/맵을 배치한다.
+        void RestoreSpawn(Scene scene, LoadSceneMode mode)
         {
-            Vector2 pos = Checkpoint.HasPosition ? Checkpoint.LastPosition : startPosition;
-            var rb = player.GetComponent<Rigidbody2D>();
-            if (rb != null)
-            {
-                rb.position = pos;
-                rb.velocity = Vector2.zero;
-            }
-            player.transform.position = pos;
+            if (scene.name == "Village") gs.RestoreDayStartLocation();
         }
-        state.SetSuspicion(resetSuspicion);
+        SceneManager.sceneLoaded += RestoreSpawn;
+        var load = SceneManager.LoadSceneAsync("Village", LoadSceneMode.Single);
+        yield return load;
+        SceneManager.sceneLoaded -= RestoreSpawn;
+        // 새 씬의 Start에서 맵, 플레이어, 주민 수, HUD 등을 초기화할 때까지 암전.
+        yield return null;
+
+        float elapsed = 0f;
+        while (elapsed < seconds)
+        {
+            yield return null;
+            elapsed += Time.unscaledDeltaTime;
+            overlay.color = new Color(0f, 0f, 0f, 1f - Mathf.Clamp01(elapsed / seconds));
+        }
+
+        gs.EndDayRetry();
+        Destroy(root);
     }
 }

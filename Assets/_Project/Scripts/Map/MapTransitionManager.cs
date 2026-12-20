@@ -72,6 +72,29 @@ public class MapTransitionManager : MonoBehaviour
         return true;
     }
 
+    // 새 씬을 불러온 직후 완전 암전 상태에서만 사용. 페이드/회의/의식 잠금과 무관하게 복구한다.
+    public bool RestoreDayStart(PlayerController player, string areaName, Vector3 areaPosition, Vector3 playerPosition)
+    {
+        if (player == null || string.IsNullOrEmpty(areaName) || isTransitioning) return false;
+        GameObject area = null;
+        foreach (var root in gameObject.scene.GetRootGameObjects())
+            if (root.name == areaName) { area = root; break; }
+
+        if (area == null) return false;
+        var rb = player.GetComponent<Rigidbody2D>();
+        if (rb == null) return false;
+
+        if (currentArea != null && currentArea != area) currentArea.SetActive(false);
+        area.transform.position = areaPosition;
+        area.SetActive(true);
+        currentArea = area;
+        rb.velocity = Vector2.zero;
+        rb.position = playerPosition;
+        player.transform.position = playerPosition;
+        Physics2D.SyncTransforms();
+        return true;
+    }
+
     private IEnumerator TransitionRoutine(PlayerController player, GameObject destinationArea, Vector2 destinationPosition, Transform spawnPoint, System.Action onBlack)
     {
         isTransitioning = true;

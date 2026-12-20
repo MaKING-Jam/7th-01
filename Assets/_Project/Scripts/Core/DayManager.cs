@@ -58,6 +58,14 @@ public class DayManager : MonoBehaviour
         AudioManager.I?.PlayBgm(Bgm.Village);
 
         var gs = GameState.I;
+        if (gs == null) return;
+
+        // 재시도는 DayStarted를 다시 발행하지 않는다. 저장된 동일 일차의 시작 상태를 사용.
+        if (gs.DayRetryInProgress)
+        {
+            dayEnded = false;
+            return;
+        }
 
         // 새 게임이면 1일차, 회의 끝나고 돌아온 거면(시간 0) 다음 날
         // → Hall 쪽에서 "다음 날 시작해 줘"를 따로 부를 필요 없음
@@ -72,6 +80,9 @@ public class DayManager : MonoBehaviour
 
     private void Update()
     {
+        var gs = GameState.I;
+        if (gs == null || gs.DayRetryInProgress) return;
+
         // 디버그: Shift+5 → 남은 시간 5초로 (하루 끝 → 회의 테스트용)
         bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
         
@@ -80,14 +91,15 @@ public class DayManager : MonoBehaviour
 
         if (dayEnded) return;
 
-        var gs = GameState.I;
-
         // 대화 중·컷신·게임오버 화면에서는 시간 정지 (기획: 대화 중 정지)
         // 의식 중에는 계속 흐름 (사용자 결정) → RitualManager.IsActive는 안 봄
         // 오프닝의 정 씨 안내/연습 동안만 탐색 시간을 소비하지 않는다.
         bool openingTutorial = RitualManager.I != null && RitualManager.I.OpeningTutorialActive;
         if (!gs.InDialogue && !gs.InputLocked && !openingTutorial)
+        {
+            gs.CaptureDayStartLocation();
             gs.ConsumeTime(Time.deltaTime);
+        }
 
         UpdateChiefAway(gs);
 
@@ -125,7 +137,7 @@ public class DayManager : MonoBehaviour
     {
         GameState gs = GameState.I;
 
-        if (!dayEnded || gs.Day >= lastDay)
+        if (gs == null || gs.DayRetryInProgress || !dayEnded || gs.Day >= lastDay)
         {
             return false;
         }
@@ -133,6 +145,7 @@ public class DayManager : MonoBehaviour
         dayEnded = false;
 
         gs.StartDay(gs.Day + 1, daySeconds);
+        gs.CaptureDayStartLocation();
 
         return true;
     }
