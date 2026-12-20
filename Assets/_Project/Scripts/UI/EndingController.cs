@@ -78,7 +78,7 @@ public class EndingController : MonoBehaviour
             }
         }
 
-        AudioManager.I?.StopAmbience(0.5f);
+        // 현재 엔딩 BGM과 재생 중인 환경음은 크레딧 동안 그대로 이어진다.
         ScreenFx.Zoom(false);
         Debug.Log($"[Ending] {ending} 끝");
         // 기존 Z: 타이틀로 화면은 다시 켜지지 않는다. 크레딧 종료 후 타이틀로 복귀한다.

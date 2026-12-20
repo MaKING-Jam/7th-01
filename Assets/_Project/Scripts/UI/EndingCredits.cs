@@ -50,7 +50,12 @@ public static class EndingCredits
         content.anchoredPosition = Vector2.zero;
 
         float y = 4f;
-        Row(content, font, "이 마을에서는\n이장님이 박수를 침", 18f, 46f, ref y, GameTextPalette.White);
+        // 타이틀에서 쓰는 드라이브 원본 로고를 한 번만 참조한다 (별도 이미지 복제 없음).
+        var art = Resources.Load<EndingCreditsArt>("EndingCreditsArt");
+        if (art != null && art.Logo != null)
+            LogoRow(content, art.Logo, ref y);
+        else
+            Row(content, font, "이 마을에서는\n이장님이 박수를 침", 18f, 46f, ref y, GameTextPalette.White);
         Row(content, font, "삼박구원회", 12f, 24f, ref y, GameTextPalette.LightBlueGray);
         y += 16f;
         Credit(content, font, "기획 · PM · 사운드", "김단비", ref y);
@@ -142,6 +147,25 @@ public static class EndingCredits
         rect.anchoredPosition = new Vector2(0f, -y);
         rect.sizeDelta = new Vector2(0f, height);
         y += height;
+    }
+
+    private static void LogoRow(RectTransform parent, Sprite logo, ref float y)
+    {
+        var go = new GameObject("TitleLogo", typeof(RectTransform), typeof(Image));
+        go.layer = 5;
+        var rect = go.GetComponent<RectTransform>();
+        rect.SetParent(parent, false);
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = new Vector2(0f, -y);
+        // 480×270 로고 원본 비율 유지. 투명 여백까지 포함해 중앙에 배치.
+        rect.sizeDelta = new Vector2(288f, 162f);
+        var image = go.GetComponent<Image>();
+        image.sprite = logo;
+        image.preserveAspect = true;
+        image.color = Color.white;
+        image.raycastTarget = false;
+        y += 162f;
     }
 
     private static void Credit(RectTransform parent, TMP_FontAsset font, string role, string names,
